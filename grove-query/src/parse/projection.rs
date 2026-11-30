@@ -1,25 +1,35 @@
-use crate::ast::{Expr, ProjectionItem};
+use crate::ast::{Expr, ProjectionItem, ProjectionSpread};
 use crate::parse::Parser;
 use crate::parse::error::QueryParseError;
 use crate::token::TokenKind;
-use grove_types::{Span, Spanned};
+use grove_types::Spanned;
 
 impl<'src> Parser<'src> {
     pub(super) fn parse_projection_body(
         &mut self,
-    ) -> Result<(Vec<ProjectionItem>, Option<Span>), ()> {
+    ) -> Result<(Vec<ProjectionItem>, Option<ProjectionSpread>), ()> {
         let mut items = Vec::new();
-        let mut spread = None;
+        let mut spread: Option<ProjectionSpread> = None;
         while !matches!(self.current.value, TokenKind::RBrace | TokenKind::Eof) {
-            if let Some(span) = spread {
-                self.emit_error(QueryParseError::ProjectionSpreadNotLast { span });
-                self.sync_to(&[TokenKind::RBrace]);
-                break;
-            }
             if matches!(self.current.value, TokenKind::TripleDot) {
-                spread = Some(self.bump().span);
-                if matches!(self.current.value, TokenKind::Comma) {
-                    self.bump();
+                let span = self.bump().span;
+                if let Some(previous) = spread {
+                    self.emit_error(QueryParseError::ProjectionSpreadDuplicate {
+                        span,
+                        previous: previous.span,
+                    });
+                } else {
+                    spread = Some(ProjectionSpread {
+                        span,
+                        index: items.len(),
+                    });
+                }
+                match self.current.value {
+                    TokenKind::Comma => {
+                        self.bump();
+                    }
+                    TokenKind::RBrace | TokenKind::Eof => {}
+                    _ => break,
                 }
                 continue;
             }
@@ -193,8 +203,35 @@ mod tests {
     }
 
     #[test]
-    fn projection_spread_not_last() {
-        for source in ["users { ..., name }", "users { name, ..., age, }"] {
+    fn projection_spread() {
+        for (source, expected_items) in [
+            ("users { ..., name }", 1),
+            ("users { name, ..., age }", 2),
+            ("users { name, ..., age, }", 2),
+        ] {
+            let expr = parse_ok(source);
+            let Expr::Projection {
+                items,
+                spread: Some(_),
+                ..
+            } = expr
+            else {
+                panic!("expected projection with spread: {source}");
+            };
+            assert_eq!(items.len(), expected_items, "source: {source}");
+        }
+    }
+
+    #[test]
+    fn projection_spread_comma_separation_required() {
+        let (file, diags) = parse_query("users { ... name }");
+        assert!(file.is_none());
+        assert_eq!(codes(&diags), vec!["QP0020"]);
+    }
+
+    #[test]
+    fn projection_spread_duplicate() {
+        for source in ["users { ..., ... }", "users { name, ..., age, ... }"] {
             let (file, diags) = parse_query(source);
             assert!(file.is_none(), "source: {source}");
             assert_eq!(codes(&diags), vec!["QP0040"], "source: {source}");
