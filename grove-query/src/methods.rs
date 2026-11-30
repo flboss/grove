@@ -55,6 +55,7 @@ pub enum MethodId {
     ListTranspose,
     ListUnique,
     ListUniqueOver,
+    ListGroupBy,
     ListIsUnique,
     ListFilter,
     ListMap,
@@ -141,6 +142,7 @@ pub(crate) enum ReturnSpec {
     Inner,
     OptionalInner,
     ListOfInner,
+    ListOfListOfInner,
     ListOfUnwrappedInner,
     OptionalListOfUnwrappedInner,
     OptionalArgument,
@@ -219,6 +221,9 @@ impl MethodDef {
             ReturnSpec::Inner => receiver_inner(receiver).clone(),
             ReturnSpec::OptionalInner => receiver_inner(receiver).clone().wrap_optional(),
             ReturnSpec::ListOfInner => QueryType::List(Box::new(receiver_inner(receiver).clone())),
+            ReturnSpec::ListOfListOfInner => QueryType::List(Box::new(QueryType::List(Box::new(
+                receiver_inner(receiver).clone(),
+            )))),
             ReturnSpec::ListOfUnwrappedInner => {
                 QueryType::List(Box::new(receiver_unwrapped_inner(receiver).clone()))
             }
@@ -309,8 +314,8 @@ use ReceiverSpec::{
 };
 use ReturnSpec::{
     Inner as InnerReturn, ListOfArgument, ListOfInner as ListOfInnerReturn,
-    ListOfScalar as ListOfScalarReturn, ListOfUnwrappedInner as ListOfUnwrappedInnerReturn,
-    OptionalArgument, OptionalInner,
+    ListOfListOfInner as ListOfListOfInnerReturn, ListOfScalar as ListOfScalarReturn,
+    ListOfUnwrappedInner as ListOfUnwrappedInnerReturn, OptionalArgument, OptionalInner,
     OptionalListOfUnwrappedInner as OptionalListOfUnwrappedInnerReturn, Scalar as ScalarReturn,
 };
 use ScalarType::{Bool, Bytes, Dec, Duration, Float, Instant, Int, String};
@@ -738,6 +743,17 @@ static METHODS: &[MethodDef] = &[
         },
         scope: FieldsOrElement,
         returns: ListOfInnerReturn,
+    },
+    MethodDef {
+        id: ListGroupBy,
+        names: &["group_by"],
+        receiver: List,
+        args: Scoped {
+            count: Exact(1),
+            constraint: any_type,
+        },
+        scope: FieldsOrElement,
+        returns: ListOfListOfInnerReturn,
     },
     MethodDef {
         id: ListIsUnique,

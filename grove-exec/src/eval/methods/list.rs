@@ -4,7 +4,9 @@ use grove_types::Span;
 
 use super::{pop_element_scope, push_element_scope};
 use crate::error::ExecError;
-use crate::eval::data::{owning_refs_in, prefetch_owning, resolve_owning_values};
+use crate::eval::data::{
+    owning_refs_in, prefetch_owning, resolve_base_link, resolve_owning_values,
+};
 use crate::eval::{EvalCtx, eval};
 use crate::value::{Scalar, Val};
 
@@ -253,6 +255,49 @@ pub(super) fn eval_list_unique_over(
         }
     }
     Ok(Val::list_with_origin(unique, origin))
+}
+
+/// Partition a list by an equality key, preserving first-seen group order
+pub(super) fn eval_list_group_by(
+    base: Val,
+    args: &[TypedMethodArg],
+    ctx: &mut EvalCtx<'_>,
+) -> Result<Val, ExecError> {
+    let Val::List(mut items) = base else {
+        return Err(ExecError::Internal {
+            message: format!("`group_by()` on non-list value: {base}"),
+        });
+    };
+    let origin = items.origin;
+    let [arg] = args else {
+        return Err(ExecError::Internal {
+            message: "`group_by()` expects one argument".to_string(),
+        });
+    };
+    let fields = owning_refs_in(&arg.expr, ctx.schema, ctx.plan.prefetch_skip());
+    prefetch_owning(ctx, &mut items, &fields)?;
+    // TODO: implement using ordered hashmap?
+    let mut groups: Vec<(Val, Vec<Val>)> = Vec::new();
+    for item in items {
+        let map_element = push_element_scope(ctx, &item);
+        let key = eval(&arg.expr, ctx).and_then(|key| resolve_base_link(ctx, key));
+        pop_element_scope(ctx, map_element);
+        let key = key?;
+        if let Some((_, group)) = groups
+            .iter_mut()
+            .find(|(seen, _)| seen.eq(&key) == Some(true))
+        {
+            group.push(item);
+        } else {
+            groups.push((key, vec![item]));
+        }
+    }
+    Ok(Val::list(
+        groups
+            .into_iter()
+            .map(|(_, group)| Val::list_with_origin(group, origin))
+            .collect(),
+    ))
 }
 
 pub(super) fn eval_list_is_unique(base: Val) -> Result<Val, ExecError> {
@@ -611,6 +656,49 @@ mod tests {
         assert_eq!(run_src("[1, 2, 3].is_unique()"), Ok(bool(true)));
         assert_eq!(run_src("[1, 2, 1].is_unique()"), Ok(bool(false)));
         assert_eq!(run_src("[1].skip(1).is_unique()"), Ok(bool(true)));
+    }
+
+    #[test]
+    fn method_group_by() {
+        assert_eq!(
+            run_src("[1, 2, 3, 4].group_by($ mod 2)"),
+            Ok(Val::list(vec![
+                Val::list(vec![int(1), int(3)]),
+                Val::list(vec![int(2), int(4)]),
+            ]))
+        );
+        assert_eq!(
+            run_src(r#"["a", "bb", "c"].group_by($.len())"#),
+            Ok(Val::list(vec![
+                Val::list(vec![str("a"), str("c")]),
+                Val::list(vec![str("bb")]),
+            ]))
+        );
+        assert_eq!(
+            run_src("[[1, 2], [3], [4, 5]].group_by($.len())"),
+            Ok(Val::list(vec![
+                Val::list(vec![
+                    Val::list(vec![int(1), int(2)]),
+                    Val::list(vec![int(4), int(5)]),
+                ]),
+                Val::list(vec![Val::list(vec![int(3)])]),
+            ]))
+        );
+        assert_eq!(
+            run_src("[none, some(1), some(2), none].group_by($)"),
+            Ok(Val::list(vec![
+                Val::list(vec![Val::None, Val::None]),
+                Val::list(vec![some(int(1))]),
+                Val::list(vec![some(int(2))]),
+            ]))
+        );
+        assert_eq!(
+            run_seeded("users.group_by(active).map($.name)"),
+            Ok(Val::list(vec![
+                Val::list(vec![str("Ada"), str("Bob"), str("Dan")]),
+                Val::list(vec![str("Cyd"), str("Eli")]),
+            ]))
+        );
     }
 
     #[test]

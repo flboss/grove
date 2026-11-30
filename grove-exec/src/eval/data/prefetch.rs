@@ -201,6 +201,21 @@ mod tests {
     }
 
     #[test]
+    fn group_by_prefetch_batched_owning_refs() {
+        let schema = testdata::schema();
+        let (_, recording) =
+            run_seeded_recording("users.group_by(orders.len()).map($.len())").expect("query");
+        let orders = testdata::field_id(&schema, testdata::struct_id(&schema, "User"), "orders");
+        let related = recording.related_fetches.borrow();
+        assert_eq!(related.len(), 1, "expected one batched fetch: {related:?}");
+        assert_eq!(
+            related_fields_for(&schema, &related, orders),
+            Some([].as_slice())
+        );
+        assert_eq!(recording.related_parent_counts.borrow().as_slice(), &[5]);
+    }
+
+    #[test]
     fn prefetch_refs_behind_non_owning_refs_skipped() {
         let (result, recording) =
             run_seeded_recording("users[manager?.orders?.len() == some(1)] { name }")
