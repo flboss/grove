@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::infer;
-use crate::ast::{Expr, ProjectionItem};
+use crate::ast::{Expr, ProjectionItem, ProjectionSpread};
 use crate::typecheck::env::TypeEnv;
 use crate::typecheck::error::TypeError;
 use crate::typecheck::types::{
@@ -47,7 +47,7 @@ pub(crate) fn infer_struct_literal(
 pub(crate) fn infer_projection(
     base: &Expr,
     items: &[ProjectionItem],
-    spread: Option<Span>,
+    spread: Option<ProjectionSpread>,
     span: Span,
     env: &mut TypeEnv,
 ) -> Result<TypedExpr, TypeError> {
@@ -103,22 +103,25 @@ pub(crate) fn infer_projection(
         });
     }
 
-    if let Some(spread_span) = spread {
+    if let Some(spread) = spread {
+        let mut spread_items = Vec::new();
         for field_name in projection_base_fields(&typed_base.ty, env.schema()) {
             if seen_names.contains_key(field_name.as_str()) {
                 continue;
             }
-            let alias = Spanned::new(spread_span, field_name);
+            let alias = Spanned::new(spread.span, field_name);
             let value = Expr::Ident(alias);
             let typed_value = infer(&value, env)?;
             let Expr::Ident(alias) = value else {
                 unreachable!();
             };
-            typed_items.push(TypedProjectionItem {
+            spread_items.push(TypedProjectionItem {
                 alias,
                 value: typed_value,
             });
         }
+        let index = spread.index.min(typed_items.len());
+        typed_items.splice(index..index, spread_items);
     }
 
     let is_list = matches!(&typed_base.ty, QueryType::List(_));
@@ -253,6 +256,39 @@ mod tests {
                 "created",
                 "profile",
                 "maybe_pos",
+            ]
+        );
+    }
+
+    #[test]
+    fn projection_spread_any_order() {
+        let result = infer_ok("users { ..., active }", &test_schema());
+        assert_eq!(
+            projected_fields(result).0,
+            [
+                "name",
+                "age",
+                "score",
+                "balance",
+                "created",
+                "profile",
+                "maybe_pos",
+                "active",
+            ]
+        );
+
+        let result = infer_ok("users { active, ..., name }", &test_schema());
+        assert_eq!(
+            projected_fields(result).0,
+            [
+                "active",
+                "age",
+                "score",
+                "balance",
+                "created",
+                "profile",
+                "maybe_pos",
+                "name",
             ]
         );
     }

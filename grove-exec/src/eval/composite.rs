@@ -393,6 +393,23 @@ mod tests {
                 rec(vec![("a", int(3)), ("b", int(4))]),
             ]))
         );
+        assert_eq!(
+            run_src("{ a = 1, b = 2, c = 3 } { ..., b }"),
+            Ok(rec(vec![("a", int(1)), ("c", int(3)), ("b", int(2)),]))
+        );
+        assert_eq!(
+            run_src("{ a = 1, b = 2, c = 3 } { a, ..., c }"),
+            Ok(rec(vec![("a", int(1)), ("b", int(2)), ("c", int(3)),]))
+        );
+        assert_eq!(
+            run_src("{ a = 1, b = 2 } { x = a, ..., y = b }"),
+            Ok(rec(vec![
+                ("x", int(1)),
+                ("a", int(1)),
+                ("b", int(2)),
+                ("y", int(2)),
+            ]))
+        );
     }
 
     #[test]

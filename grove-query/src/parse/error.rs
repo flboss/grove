@@ -43,7 +43,7 @@ pub(crate) enum QueryParseError {
     },
     ExpectedEnumVariantName { span: Span },
     ProjectionItemAliasRequired { span: Span },
-    ProjectionSpreadNotLast { span: Span },
+    ProjectionSpreadDuplicate { span: Span, previous: Span },
     EmptyStatement { span: Span },
     DiscardedQuery { span: Span },
     ExpectedSemicolon { span: Span, after: &'static str },
@@ -206,13 +206,14 @@ impl From<QueryParseError> for Diagnostic {
                 "expected a plain field path or an explicit alias",
             )
             .with_help("add an alias to name the projection item: `alias = ...`"),
-            ProjectionSpreadNotLast { span } => Diagnostic::error(
+            ProjectionSpreadDuplicate { span, previous } => Diagnostic::error(
                 "QP0040",
-                "projection spread must be the last item",
+                "projection spread may appear only once",
                 span,
-                "spread is not last",
+                "duplicate spread operator",
             )
-            .with_help("move `...` to the end of the projection"),
+            .with_secondary_label(previous, "first spread here")
+            .with_help("remove the extra `...`"),
             EmptyStatement { span } => {
                 Diagnostic::error("QP0023", "empty statement", span, "expected an expression")
             }

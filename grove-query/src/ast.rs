@@ -146,7 +146,7 @@ pub enum Expr {
     Projection {
         base: Box<Expr>,
         items: Vec<ProjectionItem>,
-        spread: Option<Span>,
+        spread: Option<ProjectionSpread>,
         span: Span,
     },
 }
@@ -377,4 +377,10 @@ pub struct Arg {
 pub struct ProjectionItem {
     pub alias: Option<Spanned<String>>,
     pub value: Expr,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProjectionSpread {
+    pub span: Span,
+    pub index: usize,
 }
