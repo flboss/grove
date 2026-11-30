@@ -172,6 +172,7 @@ pub(crate) fn method_provenance(
 ) -> TargetProvenance {
     match method {
         MethodId::ListFilter
+        | MethodId::ListGroupBy
         | MethodId::ListSortAsc
         | MethodId::ListSortDesc
         | MethodId::ListSortAscOver
@@ -327,6 +328,23 @@ mod tests {
             infer_ok("[1, 2].find($ > 0)", &test_schema()).ty,
             QueryType::Scalar(ScalarType::Int).wrap_optional()
         );
+    }
+
+    #[test]
+    fn list_group_by_method() {
+        let schema = test_schema();
+        assert_eq!(
+            infer_ok("[1, 2, 3].group_by($ mod 2)", &schema).ty,
+            QueryType::List(Box::new(QueryType::List(Box::new(QueryType::Scalar(
+                ScalarType::Int
+            )))))
+        );
+        assert!(matches!(
+            infer_ok("users.group_by(active)", &schema).ty,
+            QueryType::List(outer)
+                if matches!(outer.as_ref(), QueryType::List(inner)
+                    if matches!(inner.as_ref(), QueryType::Record(_)))
+        ));
     }
 
     #[test]

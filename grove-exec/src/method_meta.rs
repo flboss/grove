@@ -21,12 +21,11 @@ pub(crate) fn base_need(method: MethodId) -> BaseNeed {
         | DurationAsSeconds | DurationAsMinutes | DurationAsHours | DurationAsDays | DecRoundDp
         | IntAbs | FloatAbs | DecAbs | DurationAbs | FloatIsNan | FloatIsFinite | FloatRound
         | FloatFloor | FloatCeil | ListJoin | ListUnique | ListIsUnique => BaseNeed::Whole,
-        ListFilter | ListSortAsc | ListSortDesc | ListSortAscOver | ListSortDescOver | ListTake
-        | ListSkip | ListFirst | ListNth | ListLast | ListReverse | ListFind | ListTakeBack
-        | ListSkipBack | ListFlatten | ListExtend | ListCompact | ListTranspose
-        | ListUniqueOver | OptionalUnwrap | OptionalUnwrapOr | OptionalMap | OptionalFlatten => {
-            BaseNeed::Output
-        }
+        ListFilter | ListGroupBy | ListSortAsc | ListSortDesc | ListSortAscOver
+        | ListSortDescOver | ListTake | ListSkip | ListFirst | ListNth | ListLast | ListReverse
+        | ListFind | ListTakeBack | ListSkipBack | ListFlatten | ListExtend | ListCompact
+        | ListTranspose | ListUniqueOver | OptionalUnwrap | OptionalUnwrapOr | OptionalMap
+        | OptionalFlatten => BaseNeed::Output,
     }
 }
 
