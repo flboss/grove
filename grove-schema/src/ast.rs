@@ -143,7 +143,7 @@ pub struct ListStorage {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Relation {
     pub child: RelationEndpoint,
-    pub arrow: Spanned<RelationArrow>,
+    pub kind: Spanned<RelationKind>,
     pub parent: RelationEndpoint,
     pub fk: FkMapping,
 }
@@ -155,10 +155,9 @@ pub struct RelationEndpoint {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RelationArrow {
-    OneToOne,
-    ManyToOne,
-    OneToMany,
+pub enum RelationKind {
+    OneToOne { owning: bool },
+    ManyToOne { owning: bool },
     ManyToMany,
 }
 
