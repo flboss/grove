@@ -174,35 +174,26 @@ impl<'s> Builder<'s> {
             };
 
             let relation = match rel.kind.value {
-                RelationKind::OneToOne { .. } => {
+                RelationKind::OneToOne { owning } => {
                     let RelationColumns::Direct { fk, pk } = columns else {
                         unreachable!("OneToOne uses a direct FK mapping")
                     };
                     Relation::OneToOne {
-                        child_ref: child_fid,
-                        parent_ref: parent_fid,
+                        owning: owning && !is_self,
+                        left_ref: child_fid,
+                        right_ref: parent_fid,
                         fk,
                         pk,
                     }
                 }
-                RelationKind::ManyToOne { owning: true } => {
+                RelationKind::ManyToOne { owning } => {
                     let RelationColumns::Direct { fk, pk } = columns else {
                         unreachable!("ManyToOne uses a direct FK mapping")
                     };
                     Relation::ManyToOne {
-                        child_ref: child_fid,
-                        parent_ref: parent_fid,
-                        fk,
-                        pk,
-                    }
-                }
-                RelationKind::ManyToOne { owning: false } => {
-                    let RelationColumns::Direct { fk, pk } = columns else {
-                        unreachable!("ManyToOne uses a direct FK mapping")
-                    };
-                    Relation::OneToMany {
-                        a_ref: child_fid,
-                        b_ref: parent_fid,
+                        owning: owning && !is_self,
+                        left_ref: child_fid,
+                        right_ref: parent_fid,
                         fk,
                         pk,
                     }
@@ -210,22 +201,22 @@ impl<'s> Builder<'s> {
                 RelationKind::ManyToMany => {
                     let RelationColumns::Indirect {
                         join_table,
-                        a_col,
-                        a_pk,
-                        b_col,
-                        b_pk,
+                        left_col,
+                        left_pk,
+                        right_col,
+                        right_pk,
                     } = columns
                     else {
                         unreachable!("ManyToMany uses a join-table mapping")
                     };
                     Relation::ManyToMany {
-                        a_ref: child_fid,
-                        b_ref: parent_fid,
+                        left_ref: child_fid,
+                        right_ref: parent_fid,
                         join_table,
-                        a_col,
-                        a_pk,
-                        b_col,
-                        b_pk,
+                        left_col,
+                        left_pk,
+                        right_col,
+                        right_pk,
                     }
                 }
             };
@@ -280,32 +271,32 @@ impl<'s> Builder<'s> {
                     });
                 }
                 let j_tid = self.table_index[join_table.as_str()];
-                let a_col = self
+                let left_col = self
                     .column_index
                     .get(&(j_tid, a.join_col.as_str()))
                     .copied()
                     .expect("join column claimed in stage II");
-                let a_pk = self
+                let left_pk = self
                     .column_index
                     .get(&(child_tid, a.target.col.as_str()))
                     .copied()
                     .expect("join target column claimed in stage II");
-                let b_col = self
+                let right_col = self
                     .column_index
                     .get(&(j_tid, b.join_col.as_str()))
                     .copied()
                     .expect("join column claimed in stage II");
-                let b_pk = self
+                let right_pk = self
                     .column_index
                     .get(&(parent_tid, b.target.col.as_str()))
                     .copied()
                     .expect("join target column claimed in stage II");
                 Ok(RelationColumns::Indirect {
                     join_table: j_tid,
-                    a_col,
-                    a_pk,
-                    b_col,
-                    b_pk,
+                    left_col,
+                    left_pk,
+                    right_col,
+                    right_pk,
                 })
             }
         }
@@ -384,10 +375,10 @@ enum RelationColumns {
     },
     Indirect {
         join_table: TableId,
-        a_col: ColumnId,
-        a_pk: ColumnId,
-        b_col: ColumnId,
-        b_pk: ColumnId,
+        left_col: ColumnId,
+        left_pk: ColumnId,
+        right_col: ColumnId,
+        right_pk: ColumnId,
     },
 }
 
@@ -425,16 +416,18 @@ mod tests {
                 let profile = *b.struct_index.get("Profile").unwrap();
                 let user = *b.struct_index.get("User").unwrap();
                 let Relation::OneToOne {
-                    child_ref,
-                    parent_ref,
+                    owning,
+                    left_ref,
+                    right_ref,
                     fk,
                     pk,
                 } = &b.relations[0]
                 else {
                     panic!("expected OneToOne");
                 };
-                assert_eq!(*child_ref, FieldId::new(profile, 1));
-                assert_eq!(*parent_ref, FieldId::new(user, 0));
+                assert!(*owning);
+                assert_eq!(*left_ref, FieldId::new(profile, 1));
+                assert_eq!(*right_ref, FieldId::new(user, 0));
                 assert_eq!(
                     *fk,
                     b.column_index[&(b.struct_table[profile.index()], "user_id")]
@@ -465,16 +458,18 @@ mod tests {
                 let user = *b.struct_index.get("User").unwrap();
                 let order = *b.struct_index.get("Order").unwrap();
                 let Relation::ManyToOne {
-                    child_ref,
-                    parent_ref,
+                    owning,
+                    left_ref,
+                    right_ref,
                     fk,
                     pk,
                 } = &b.relations[0]
                 else {
-                    panic!("expected OneToMany");
+                    panic!("expected ManyToOne");
                 };
-                assert_eq!(*child_ref, FieldId::new(order, 1));
-                assert_eq!(*parent_ref, FieldId::new(user, 0));
+                assert!(*owning);
+                assert_eq!(*left_ref, FieldId::new(order, 1));
+                assert_eq!(*right_ref, FieldId::new(user, 0));
                 assert_eq!(
                     *fk,
                     b.column_index[&(b.struct_table[order.index()], "user_id")]
@@ -493,16 +488,18 @@ mod tests {
                 assert!(b.diags.is_empty());
                 let user = *b.struct_index.get("User").unwrap();
                 let Relation::ManyToOne {
-                    child_ref,
-                    parent_ref,
+                    owning,
+                    left_ref,
+                    right_ref,
                     fk,
                     pk,
                 } = &b.relations[0]
                 else {
-                    panic!("expected OneToMany");
+                    panic!("expected ManyToOne");
                 };
-                assert_eq!(*child_ref, FieldId::new(user, 0));
-                assert_eq!(*parent_ref, FieldId::new(user, 1));
+                assert!(!*owning);
+                assert_eq!(*left_ref, FieldId::new(user, 0));
+                assert_eq!(*right_ref, FieldId::new(user, 1));
                 assert_eq!(
                     *fk,
                     b.column_index[&(b.struct_table[user.index()], "manager_id")]
@@ -533,17 +530,19 @@ mod tests {
                 assert!(b.diags.is_empty());
                 let image = *b.struct_index.get("Image").unwrap();
                 let message = *b.struct_index.get("Message").unwrap();
-                let Relation::OneToMany {
-                    a_ref,
-                    b_ref,
+                let Relation::ManyToOne {
+                    owning,
+                    left_ref,
+                    right_ref,
                     fk,
                     pk,
                 } = &b.relations[0]
                 else {
-                    panic!("expected OneToMany");
+                    panic!("expected ManyToOne");
                 };
-                assert_eq!(*a_ref, FieldId::new(image, 1));
-                assert_eq!(*b_ref, FieldId::new(message, 1));
+                assert!(!*owning);
+                assert_eq!(*left_ref, FieldId::new(image, 1));
+                assert_eq!(*right_ref, FieldId::new(message, 1));
                 assert_eq!(
                     *fk,
                     b.column_index[&(b.struct_table[message.index()], "image_id")]
@@ -584,24 +583,30 @@ mod tests {
                 let role = *b.struct_index.get("Role").unwrap();
                 let user = *b.struct_index.get("User").unwrap();
                 let Relation::ManyToMany {
-                    a_ref,
-                    b_ref,
+                    left_ref,
+                    right_ref,
                     join_table,
-                    a_col,
-                    a_pk,
-                    b_col,
-                    b_pk,
+                    left_col,
+                    left_pk,
+                    right_col,
+                    right_pk,
                 } = &b.relations[0]
                 else {
                     panic!("expected ManyToMany");
                 };
-                assert_eq!(*a_ref, FieldId::new(role, 1));
-                assert_eq!(*b_ref, FieldId::new(user, 1));
+                assert_eq!(*left_ref, FieldId::new(role, 1));
+                assert_eq!(*right_ref, FieldId::new(user, 1));
                 assert_eq!(b.tables[join_table.index()].name, "user_roles");
-                assert_eq!(*a_col, b.column_index[&(*join_table, "role_id")]);
-                assert_eq!(*a_pk, b.column_index[&(b.struct_table[role.index()], "id")]);
-                assert_eq!(*b_col, b.column_index[&(*join_table, "user_id")]);
-                assert_eq!(*b_pk, b.column_index[&(b.struct_table[user.index()], "id")]);
+                assert_eq!(*left_col, b.column_index[&(*join_table, "role_id")]);
+                assert_eq!(
+                    *left_pk,
+                    b.column_index[&(b.struct_table[role.index()], "id")]
+                );
+                assert_eq!(*right_col, b.column_index[&(*join_table, "user_id")]);
+                assert_eq!(
+                    *right_pk,
+                    b.column_index[&(b.struct_table[user.index()], "id")]
+                );
                 assert!(matches!(
                     b.structs[role.index()].fields[1],
                     Field::Ref {

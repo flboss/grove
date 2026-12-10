@@ -348,24 +348,29 @@ mod tests {
                 .iter()
                 .filter(|r| matches!(r, Relation::OneToOne { .. }))
                 .count();
-            let many_to_one = v
+            let many_to_one_owning = v
                 .relations
                 .iter()
-                .filter(|r| matches!(r, Relation::ManyToOne { .. }))
+                .filter(|r| matches!(r, Relation::ManyToOne { owning: true, .. }))
                 .count();
-            let one_to_many = v
+            let many_to_one_non_owning = v
                 .relations
                 .iter()
-                .filter(|r| matches!(r, Relation::OneToMany { .. }))
+                .filter(|r| matches!(r, Relation::ManyToOne { owning: false, .. }))
                 .count();
             let many_to_many = v
                 .relations
                 .iter()
                 .filter(|r| matches!(r, Relation::ManyToMany { .. }))
                 .count();
-            (one_to_one, many_to_one, one_to_many, many_to_many)
+            (
+                one_to_one,
+                many_to_one_owning,
+                many_to_one_non_owning,
+                many_to_many,
+            )
         };
-        assert_eq!(relation_counts(&validated), (1, 2, 1, 1));
+        assert_eq!(relation_counts(&validated), (1, 1, 2, 1));
 
         let order_sid = StructId::new(
             validated

@@ -320,10 +320,16 @@ impl SqliteWriteTxn<'_, '_> {
     /// Return the child FK and parent PK columns for a writable direct relation
     fn relation_key_columns(&self, rel: RelationId) -> Result<(ColumnId, ColumnId), ExecError> {
         match self.schema.relations.get(rel.index()) {
-            Some(Relation::OneToOne { fk, pk, .. } | Relation::ManyToOne { fk, pk, .. }) => {
-                Ok((*fk, *pk))
-            }
-            Some(Relation::OneToMany { .. } | Relation::ManyToMany { .. }) => {
+            Some(
+                Relation::OneToOne { fk, pk, .. }
+                | Relation::ManyToOne {
+                    owning: true,
+                    fk,
+                    pk,
+                    ..
+                },
+            ) => Ok((*fk, *pk)),
+            Some(Relation::ManyToOne { owning: false, .. } | Relation::ManyToMany { .. }) => {
                 Err(ExecError::Unsupported {
                     message: "inserting through non-owning relations is not implemented"
                         .to_string(),
@@ -501,12 +507,12 @@ impl SqliteWriteTxn<'_, '_> {
             })?;
         let Relation::ManyToMany {
             join_table,
-            a_col,
-            a_pk,
-            b_col,
-            b_pk,
-            a_ref,
-            b_ref,
+            left_col,
+            left_pk,
+            right_col,
+            right_pk,
+            left_ref,
+            right_ref,
         } = relation
         else {
             return Err(ExecError::Internal {
@@ -532,11 +538,11 @@ impl SqliteWriteTxn<'_, '_> {
             });
         }
 
-        let owner_is_first = field == a_ref;
+        let owner_is_first = field == left_ref;
         let (owner_col, owner_pk, target_col, target_pk) = if owner_is_first {
-            (a_col, a_pk, b_col, b_pk)
-        } else if field == b_ref {
-            (b_col, b_pk, a_col, a_pk)
+            (left_col, left_pk, right_col, right_pk)
+        } else if field == right_ref {
+            (right_col, right_pk, left_col, left_pk)
         } else {
             return Err(ExecError::Internal {
                 message: "link field is not an endpoint of its relation".to_string(),
@@ -580,9 +586,7 @@ impl SqliteWriteTxn<'_, '_> {
             });
         }
         let (fk, pk) = match relation {
-            Relation::OneToOne { fk, pk, .. }
-            | Relation::ManyToOne { fk, pk, .. }
-            | Relation::OneToMany { fk, pk, .. } => (*fk, *pk),
+            Relation::OneToOne { fk, pk, .. } | Relation::ManyToOne { fk, pk, .. } => (*fk, *pk),
             Relation::ManyToMany { .. } => {
                 return Err(ExecError::Unsupported {
                     message: "many-to-many links are not implemented yet".to_string(),
@@ -932,9 +936,7 @@ impl<'conn, 'schema> WriteTxn for SqliteWriteTxn<'conn, 'schema> {
                     message: format!("unknown relation id {}", rel.index()),
                 })?;
         let (fk, pk) = match relation {
-            Relation::OneToOne { fk, pk, .. }
-            | Relation::ManyToOne { fk, pk, .. }
-            | Relation::OneToMany { fk, pk, .. } => (*fk, *pk),
+            Relation::OneToOne { fk, pk, .. } | Relation::ManyToOne { fk, pk, .. } => (*fk, *pk),
             Relation::ManyToMany { .. } => {
                 return Err(ExecError::Internal {
                     message: "many-to-many relations do not use FK cleanup".to_string(),
@@ -979,10 +981,10 @@ impl<'conn, 'schema> WriteTxn for SqliteWriteTxn<'conn, 'schema> {
                 })?;
         let Relation::ManyToMany {
             join_table,
-            a_col,
-            a_pk,
-            b_col,
-            b_pk,
+            left_col,
+            left_pk,
+            right_col,
+            right_pk,
             ..
         } = relation
         else {
@@ -991,9 +993,9 @@ impl<'conn, 'schema> WriteTxn for SqliteWriteTxn<'conn, 'schema> {
             });
         };
         let (join_col, pk) = if endpoint_is_first {
-            (*a_col, *a_pk)
+            (*left_col, *left_pk)
         } else {
-            (*b_col, *b_pk)
+            (*right_col, *right_pk)
         };
         let join_table = quote(&self.schema.tables[join_table.index()].name);
         let join_col = quote(self.schema.column_name(join_col));

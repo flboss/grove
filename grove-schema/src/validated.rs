@@ -362,31 +362,27 @@ pub struct StorageTable {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Relation {
     OneToOne {
-        child_ref: FieldId,
-        parent_ref: FieldId,
+        owning: bool,
+        left_ref: FieldId,
+        right_ref: FieldId,
         fk: ColumnId,
         pk: ColumnId,
     },
     ManyToOne {
-        child_ref: FieldId,
-        parent_ref: FieldId,
-        fk: ColumnId,
-        pk: ColumnId,
-    },
-    OneToMany {
-        a_ref: FieldId,
-        b_ref: FieldId,
+        owning: bool,
+        left_ref: FieldId,
+        right_ref: FieldId,
         fk: ColumnId,
         pk: ColumnId,
     },
     ManyToMany {
-        a_ref: FieldId,
-        b_ref: FieldId,
+        left_ref: FieldId,
+        right_ref: FieldId,
         join_table: TableId,
-        a_col: ColumnId,
-        a_pk: ColumnId,
-        b_col: ColumnId,
-        b_pk: ColumnId,
+        left_col: ColumnId,
+        left_pk: ColumnId,
+        right_col: ColumnId,
+        right_pk: ColumnId,
     },
 }
 
@@ -394,17 +390,20 @@ impl Relation {
     pub fn endpoints(&self) -> [FieldId; 2] {
         match self {
             Relation::OneToOne {
-                child_ref,
-                parent_ref,
+                left_ref,
+                right_ref,
                 ..
             }
             | Relation::ManyToOne {
-                child_ref,
-                parent_ref,
+                left_ref,
+                right_ref,
                 ..
-            } => [*child_ref, *parent_ref],
-            Relation::OneToMany { a_ref, b_ref, .. } => [*a_ref, *b_ref],
-            Relation::ManyToMany { a_ref, b_ref, .. } => [*a_ref, *b_ref],
+            }
+            | Relation::ManyToMany {
+                left_ref,
+                right_ref,
+                ..
+            } => [*left_ref, *right_ref],
         }
     }
 }

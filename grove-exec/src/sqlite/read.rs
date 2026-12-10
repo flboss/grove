@@ -429,24 +429,40 @@ impl Storage for SqliteBackend<'_> {
                 let known_table = quote(&schema.tables[parent_def.table.index()].name);
                 let mut from = match relation {
                     Relation::OneToOne {
-                        child_ref, fk, pk, ..
+                        left_ref, fk, pk, ..
                     }
                     | Relation::ManyToOne {
-                        child_ref, fk, pk, ..
+                        owning: true,
+                        left_ref,
+                        fk,
+                        pk,
+                        ..
                     } => {
                         let fk_col = quote(schema.column_name(*fk));
                         let pk_col = quote(schema.column_name(*pk));
-                        let on = if fetch_ep != *child_ref {
+                        let on = if fetch_ep != *left_ref {
                             format!("g$f.{fk_col} = g$k.{pk_col}")
                         } else {
                             format!("g$f.{pk_col} = g$k.{fk_col}")
                         };
                         format!("{fetched_table} AS g$f JOIN {known_table} AS g$k ON {on}")
                     }
-                    Relation::OneToMany { b_ref, fk, pk, .. } => {
+                    Relation::ManyToOne {
+                        owning: false,
+                        left_ref,
+                        right_ref,
+                        fk,
+                        pk,
+                        ..
+                    } => {
+                        let fk_ref = if left_ref.struct_id() == right_ref.struct_id() {
+                            *left_ref
+                        } else {
+                            *right_ref
+                        };
                         let fk_col = quote(schema.column_name(*fk));
                         let pk_col = quote(schema.column_name(*pk));
-                        let on = if fetch_ep != *b_ref {
+                        let on = if fetch_ep != fk_ref {
                             format!("g$f.{fk_col} = g$k.{pk_col}")
                         } else {
                             format!("g$f.{pk_col} = g$k.{fk_col}")
@@ -454,20 +470,20 @@ impl Storage for SqliteBackend<'_> {
                         format!("{fetched_table} AS g$f JOIN {known_table} AS g$k ON {on}")
                     }
                     Relation::ManyToMany {
-                        a_ref,
-                        b_ref: _,
+                        left_ref,
+                        right_ref: _,
                         join_table,
-                        a_col,
-                        a_pk,
-                        b_col,
-                        b_pk,
+                        left_col,
+                        left_pk,
+                        right_col,
+                        right_pk,
                     } => {
-                        // Endpoints point across (b endpoint's target is the a-side struct),
-                        // so fetching through b reads a-side rows
-                        let (x_col, x_pk, y_col, y_pk) = if fetch_ep != *a_ref {
-                            (a_col, a_pk, b_col, b_pk)
+                        // Endpoints point across (right endpoint's target is the left struct),
+                        // so fetching through the right endpoint reads left-side rows
+                        let (x_col, x_pk, y_col, y_pk) = if fetch_ep != *left_ref {
+                            (left_col, left_pk, right_col, right_pk)
                         } else {
-                            (b_col, b_pk, a_col, a_pk)
+                            (right_col, right_pk, left_col, left_pk)
                         };
                         let join_table = quote(&schema.tables[join_table.index()].name);
                         let x_col = quote(schema.column_name(*x_col));
