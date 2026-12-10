@@ -13,15 +13,17 @@ impl<'s> Builder<'s> {
         for relation in &self.relations {
             let (child, parent) = match relation {
                 Relation::OneToOne {
-                    child_ref,
-                    parent_ref,
+                    owning: true,
+                    left_ref,
+                    right_ref,
                     ..
                 }
                 | Relation::ManyToOne {
-                    child_ref,
-                    parent_ref,
+                    owning: true,
+                    left_ref,
+                    right_ref,
                     ..
-                } => (child_ref.struct_id(), parent_ref.struct_id()),
+                } => (left_ref.struct_id(), right_ref.struct_id()),
                 _ => continue,
             };
             if child != parent {

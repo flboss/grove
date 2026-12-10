@@ -129,18 +129,20 @@ fn cleanup_non_owned_links(
     for (index, relation) in schema.relations.iter().enumerate() {
         let rel = RelationId::new(index);
         match relation {
-            Relation::OneToOne { pk, .. }
-            | Relation::ManyToOne { pk, .. }
-            | Relation::OneToMany { pk, .. } => {
+            Relation::OneToOne { pk, .. } | Relation::ManyToOne { pk, .. } => {
                 if pk.table_id() == table && !schema.relation_has_owning_endpoint(relation) {
                     write.clear_foreign_keys(rel, keys)?;
                 }
             }
-            Relation::ManyToMany { a_ref, b_ref, .. } => {
-                if a_ref.struct_id() == struct_id {
+            Relation::ManyToMany {
+                left_ref,
+                right_ref,
+                ..
+            } => {
+                if left_ref.struct_id() == struct_id {
                     write.delete_join_rows(rel, true, keys)?;
                 }
-                if b_ref.struct_id() == struct_id {
+                if right_ref.struct_id() == struct_id {
                     write.delete_join_rows(rel, false, keys)?;
                 }
             }
