@@ -385,9 +385,9 @@ impl Storage for SqliteBackend<'_> {
                 message: format!("unknown relation id {}", rel.index()),
             })?;
         let fetch_ep = if fetch_from_first {
-            relation.endpoints()[0]
+            relation.endpoints().0
         } else {
-            relation.endpoints()[1]
+            relation.endpoints().1
         };
         // Parents are rows of the navigated endpoint's struct;
         // fetched rows are the endpoint target

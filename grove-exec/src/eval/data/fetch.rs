@@ -60,7 +60,7 @@ pub(crate) fn resolve_field(
         .ok_or_else(|| ExecError::Internal {
             message: format!("Ref field `{field_name}` has no relation"),
         })?;
-    let fetch_from_first = ctx.schema.relations[relation.index()].endpoints()[0] == field;
+    let fetch_from_first = ctx.schema.relations[relation.index()].endpoints().0 == field;
     let fields = ctx.plan.fields_for(target).to_vec();
     let groups =
         ctx.storage
@@ -428,7 +428,7 @@ mod tests {
         let relation = schema.relation_of_field(user_field).expect("user relation");
         assert_eq!(
             schema.relations[relation.index()].endpoints(),
-            [user_field, orders_field],
+            (user_field, orders_field),
         );
         let mut conn =
             rusqlite::Connection::open_in_memory().expect("in-memory database should open");
@@ -509,16 +509,16 @@ mod tests {
         for (rel, from_first, fields) in related.iter() {
             let relation = &schema.relations[rel.index()];
             let endpoint = if *from_first {
-                relation.endpoints()[0]
+                relation.endpoints().0
             } else {
-                relation.endpoints()[1]
+                relation.endpoints().1
             };
             let target =
                 match &schema.structs[endpoint.struct_id().index()].fields[endpoint.local()] {
-                    Field::Ref { target, .. } => *target,
+                    Field::Ref { target, .. } => target,
                     _ => panic!("relation endpoint is not a ref"),
                 };
-            assert_eq!(fields, &testdata_value_fields(&schema, target));
+            assert_eq!(fields, &testdata_value_fields(&schema, *target));
         }
     }
 

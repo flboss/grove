@@ -158,7 +158,7 @@ fn resolve_insert_target(
                     .ok_or_else(|| ExecError::Internal {
                         message: "insert target Ref has no relation".to_string(),
                     })?;
-            let parent_is_first = ctx.schema.relations[relation.index()].endpoints()[0] == field;
+            let parent_is_first = ctx.schema.relations[relation.index()].endpoints().0 == field;
             Ok(Some(InsertTarget::Ref {
                 struct_id: *struct_id,
                 relation,
@@ -281,7 +281,7 @@ pub(super) fn insert_owned_field(
         .ok_or_else(|| ExecError::Internal {
             message: "owned insert field has no relation".to_string(),
         })?;
-    let parent_is_first = schema.relations[relation.index()].endpoints()[0] == field_id;
+    let parent_is_first = schema.relations[relation.index()].endpoints().0 == field_id;
     insert_group(
         schema,
         InsertTarget::Ref {

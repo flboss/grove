@@ -225,7 +225,10 @@ impl<'s> Builder<'s> {
     }
 
     fn field_is_relation_endpoint(&self, fid: FieldId) -> bool {
-        self.relations.iter().any(|r| r.endpoints().contains(&fid))
+        self.relations.iter().any(|r| {
+            let (left, right) = r.endpoints();
+            left == fid || right == fid
+        })
     }
 
     fn resolve_relation_columns(
