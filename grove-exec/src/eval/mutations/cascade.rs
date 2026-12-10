@@ -20,7 +20,7 @@ fn fetch_owned_keys(
         .ok_or_else(|| ExecError::Internal {
             message: "owning ref field has no relation".to_string(),
         })?;
-    let fetch_from_first = ctx.schema.relations[relation.index()].endpoints()[0] == field_id;
+    let fetch_from_first = ctx.schema.relations[relation.index()].endpoints().0 == field_id;
     let groups = ctx.storage.fetch_related(
         relation,
         fetch_from_first,

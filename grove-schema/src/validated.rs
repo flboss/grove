@@ -138,7 +138,10 @@ impl ValidatedSchema {
     pub fn relation_of_field(&self, field: FieldId) -> Option<RelationId> {
         self.relations
             .iter()
-            .position(|r| r.endpoints().contains(&field))
+            .position(|r| {
+                let (left, right) = r.endpoints();
+                left == field || right == field
+            })
             .map(RelationId::new)
     }
 
@@ -185,8 +188,8 @@ impl ValidatedSchema {
     }
 
     pub fn relation_has_owning_endpoint(&self, relation: &Relation) -> bool {
-        relation
-            .endpoints()
+        let (left, right) = relation.endpoints();
+        [left, right]
             .iter()
             .any(|endpoint| matches!(self.field(*endpoint), Some(Field::Ref { owning: true, .. })))
     }
@@ -387,7 +390,7 @@ pub enum Relation {
 }
 
 impl Relation {
-    pub fn endpoints(&self) -> [FieldId; 2] {
+    pub fn endpoints(&self) -> (FieldId, FieldId) {
         match self {
             Relation::OneToOne {
                 left_ref,
@@ -403,7 +406,7 @@ impl Relation {
                 left_ref,
                 right_ref,
                 ..
-            } => [*left_ref, *right_ref],
+            } => (*left_ref, *right_ref),
         }
     }
 }

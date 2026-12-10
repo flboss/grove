@@ -120,7 +120,7 @@ pub fn relation_id(schema: &ValidatedSchema, first: FieldId, second: FieldId) ->
         schema
             .relations
             .iter()
-            .position(|r| r.endpoints() == [first, second])
+            .position(|r| r.endpoints() == (first, second))
             .unwrap(),
     )
 }
