@@ -5,7 +5,7 @@ use grove_types::Span;
 use super::Builder;
 use super::{FieldKind, error::SchemaValidationError};
 use crate::ast::{
-    ColumnMapping, Field as FieldDecl, FkMapping, ListStorage, RelationArrow, TypeExpr,
+    ColumnMapping, Field as FieldDecl, FkMapping, ListStorage, RelationKind, TypeExpr,
 };
 use crate::validated::{Column, ColumnId, Root, ScalarType, StructId, Table, TableId};
 
@@ -69,7 +69,8 @@ impl<'s> Builder<'s> {
             }
         }
         for rel in &self.schema.relations {
-            let is_one_to_many = matches!(rel.arrow.value, RelationArrow::OneToMany);
+            let is_one_to_many =
+                matches!(rel.kind.value, RelationKind::ManyToOne { owning: false });
             if rel.child.struct_name.value == struct_name {
                 match &rel.fk {
                     FkMapping::Direct { child, parent } => {
@@ -326,11 +327,12 @@ impl<'s> Builder<'s> {
         let parent_tid = self.struct_table[parent.index()];
         match &rel.fk {
             FkMapping::Direct { child, parent } => {
-                let (fk_tid, pk_tid) = if matches!(rel.arrow.value, RelationArrow::OneToMany) {
-                    (parent_tid, child_tid)
-                } else {
-                    (child_tid, parent_tid)
-                };
+                let (fk_tid, pk_tid) =
+                    if matches!(rel.kind.value, RelationKind::ManyToOne { owning: false }) {
+                        (parent_tid, child_tid)
+                    } else {
+                        (child_tid, parent_tid)
+                    };
                 self.claim_reference(fk_tid, &child.col, child.col.span);
                 self.claim_reference(pk_tid, &parent.col, parent.col.span);
             }

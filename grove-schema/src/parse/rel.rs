@@ -1,4 +1,4 @@
-use crate::ast::{ColumnRef, FkMapping, JoinColumn, Relation, RelationArrow, RelationEndpoint};
+use crate::ast::{ColumnRef, FkMapping, JoinColumn, Relation, RelationEndpoint, RelationKind};
 use crate::error::SchemaSyntaxError;
 use crate::token::TokenKind;
 use grove_types::{Span, Spanned};
@@ -8,7 +8,7 @@ use super::{PResult, Parser};
 impl<'src> Parser<'src> {
     pub(super) fn parse_rel(&mut self) -> PResult<Relation> {
         let child = self.parse_endpoint()?;
-        let arrow = self.parse_arrow()?;
+        let kind = self.parse_kind()?;
         let parent = self.parse_endpoint()?;
 
         let fk = if self.peek().value == TokenKind::Via {
@@ -24,7 +24,7 @@ impl<'src> Parser<'src> {
 
         Ok(Relation {
             child,
-            arrow,
+            kind,
             parent,
             fk,
         })
@@ -44,20 +44,20 @@ impl<'src> Parser<'src> {
         })
     }
 
-    fn parse_arrow(&mut self) -> PResult<Spanned<RelationArrow>> {
+    fn parse_kind(&mut self) -> PResult<Spanned<RelationKind>> {
         let token = self.advance();
-        let arrow = match token.value {
-            TokenKind::OneToOne => RelationArrow::OneToOne,
-            TokenKind::ManyToOne => RelationArrow::ManyToOne,
-            TokenKind::OneToMany => RelationArrow::OneToMany,
-            TokenKind::ManyToMany => RelationArrow::ManyToMany,
+        let kind = match token.value {
+            TokenKind::OneToOne => RelationKind::OneToOne { owning: true },
+            TokenKind::ManyToOne => RelationKind::ManyToOne { owning: true },
+            TokenKind::OneToMany => RelationKind::ManyToOne { owning: false },
+            TokenKind::ManyToMany => RelationKind::ManyToMany,
             _ => {
                 self.emit_error(SchemaSyntaxError::ExpectedRelArrow { span: token.span });
                 self.sync_to_statement_boundary();
                 return Err(());
             }
         };
-        Ok(token.map(|_| arrow))
+        Ok(token.map(|_| kind))
     }
 
     fn parse_fk_direct(&mut self) -> PResult<FkMapping> {
@@ -155,7 +155,7 @@ mod tests {
         let rel = &schema.unwrap().relations[0];
         assert_eq!(rel.child.struct_name.value, "Profile");
         assert_eq!(rel.child.field_name.value, "user");
-        assert_eq!(rel.arrow.value, RelationArrow::OneToOne);
+        assert_eq!(rel.kind.value, RelationKind::OneToOne { owning: true });
         assert_eq!(rel.parent.struct_name.value, "User");
         assert_eq!(rel.parent.field_name.value, "profile");
         match &rel.fk {
@@ -176,7 +176,7 @@ mod tests {
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
         assert_eq!(rel.child.struct_name.value, "Order");
-        assert_eq!(rel.arrow.value, RelationArrow::ManyToOne);
+        assert_eq!(rel.kind.value, RelationKind::ManyToOne { owning: true });
         assert_eq!(rel.parent.struct_name.value, "User");
         match &rel.fk {
             FkMapping::Direct { child, parent } => {
@@ -196,7 +196,7 @@ mod tests {
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
         assert_eq!(rel.child.struct_name.value, "Role");
-        assert_eq!(rel.arrow.value, RelationArrow::ManyToMany);
+        assert_eq!(rel.kind.value, RelationKind::ManyToMany);
         assert_eq!(rel.parent.struct_name.value, "User");
         match &rel.fk {
             FkMapping::Indirect { join_table, a, b } => {
@@ -219,7 +219,7 @@ mod tests {
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
         assert_eq!(rel.child.struct_name.value, "User");
-        assert_eq!(rel.arrow.value, RelationArrow::ManyToOne);
+        assert_eq!(rel.kind.value, RelationKind::ManyToOne { owning: true });
         assert_eq!(rel.parent.struct_name.value, "User");
         assert_eq!(rel.parent.field_name.value, "subordinates");
     }

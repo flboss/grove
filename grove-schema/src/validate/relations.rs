@@ -1,5 +1,5 @@
 use super::error::SchemaValidationError;
-use crate::ast::{FkMapping, RelationArrow};
+use crate::ast::{FkMapping, RelationKind};
 use crate::validated::{ColumnId, Field, FieldId, Relation, StructId, TableId};
 
 use super::Builder;
@@ -108,7 +108,7 @@ impl<'s> Builder<'s> {
 
             if let (Some(child_shape), Some(parent_shape)) = (child_shape, parent_shape) {
                 let (expect_child, expect_parent) =
-                    expected_endpoint_shapes(rel.arrow.value, is_self);
+                    expected_endpoint_shapes(rel.kind.value, is_self);
                 if child_shape != expect_child {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
                         span: rel.child.field_name.span,
@@ -123,7 +123,7 @@ impl<'s> Builder<'s> {
                         field: rel.parent.field_name.value.clone(),
                     });
                 }
-                if matches!(rel.arrow.value, RelationArrow::OneToMany)
+                if matches!(rel.kind.value, RelationKind::ManyToOne { owning: false })
                     && !matches!(&parent_field, Field::Ref { optional: true, .. })
                 {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
@@ -173,8 +173,8 @@ impl<'s> Builder<'s> {
                 }
             };
 
-            let relation = match rel.arrow.value {
-                RelationArrow::OneToOne => {
+            let relation = match rel.kind.value {
+                RelationKind::OneToOne { .. } => {
                     let RelationColumns::Direct { fk, pk } = columns else {
                         unreachable!("OneToOne uses a direct FK mapping")
                     };
@@ -185,7 +185,7 @@ impl<'s> Builder<'s> {
                         pk,
                     }
                 }
-                RelationArrow::ManyToOne => {
+                RelationKind::ManyToOne { owning: true } => {
                     let RelationColumns::Direct { fk, pk } = columns else {
                         unreachable!("ManyToOne uses a direct FK mapping")
                     };
@@ -196,9 +196,9 @@ impl<'s> Builder<'s> {
                         pk,
                     }
                 }
-                RelationArrow::OneToMany => {
+                RelationKind::ManyToOne { owning: false } => {
                     let RelationColumns::Direct { fk, pk } = columns else {
-                        unreachable!("OneToMany uses a direct FK mapping")
+                        unreachable!("ManyToOne uses a direct FK mapping")
                     };
                     Relation::OneToMany {
                         a_ref: child_fid,
@@ -207,7 +207,7 @@ impl<'s> Builder<'s> {
                         pk,
                     }
                 }
-                RelationArrow::ManyToMany => {
+                RelationKind::ManyToMany => {
                     let RelationColumns::Indirect {
                         join_table,
                         a_col,
@@ -245,13 +245,13 @@ impl<'s> Builder<'s> {
     ) -> Result<RelationColumns, SchemaValidationError> {
         let child_tid = self.struct_table[child.index()];
         let parent_tid = self.struct_table[parent.index()];
-        let is_one_to_many = matches!(rel.arrow.value, RelationArrow::OneToMany);
-        let is_many_to_many = matches!(rel.arrow.value, RelationArrow::ManyToMany);
+        let is_one_to_many = matches!(rel.kind.value, RelationKind::ManyToOne { owning: false });
+        let is_many_to_many = matches!(rel.kind.value, RelationKind::ManyToMany);
         match &rel.fk {
             FkMapping::Direct { child, parent } => {
                 if is_many_to_many {
                     return Err(SchemaValidationError::DirectOnManyToMany {
-                        span: rel.arrow.span,
+                        span: rel.kind.span,
                     });
                 }
                 let (fk_tid, pk_tid) = if is_one_to_many {
@@ -276,7 +276,7 @@ impl<'s> Builder<'s> {
             } => {
                 if !is_many_to_many {
                     return Err(SchemaValidationError::ViaOnOwning {
-                        span: rel.arrow.span,
+                        span: rel.kind.span,
                     });
                 }
                 let j_tid = self.table_index[join_table.as_str()];
@@ -318,9 +318,9 @@ struct EndpointShape {
     is_list: bool,
 }
 
-fn expected_endpoint_shapes(arrow: RelationArrow, is_self: bool) -> (EndpointShape, EndpointShape) {
-    match arrow {
-        RelationArrow::OneToOne => (
+fn expected_endpoint_shapes(kind: RelationKind, is_self: bool) -> (EndpointShape, EndpointShape) {
+    match kind {
+        RelationKind::OneToOne { .. } => (
             EndpointShape {
                 owning: false,
                 is_list: false,
@@ -337,7 +337,7 @@ fn expected_endpoint_shapes(arrow: RelationArrow, is_self: bool) -> (EndpointSha
                 }
             },
         ),
-        RelationArrow::ManyToOne => (
+        RelationKind::ManyToOne { owning: true } => (
             EndpointShape {
                 owning: false,
                 is_list: false,
@@ -354,7 +354,7 @@ fn expected_endpoint_shapes(arrow: RelationArrow, is_self: bool) -> (EndpointSha
                 }
             },
         ),
-        RelationArrow::OneToMany => (
+        RelationKind::ManyToOne { owning: false } => (
             EndpointShape {
                 owning: false,
                 is_list: true,
@@ -364,7 +364,7 @@ fn expected_endpoint_shapes(arrow: RelationArrow, is_self: bool) -> (EndpointSha
                 is_list: false,
             },
         ),
-        RelationArrow::ManyToMany => (
+        RelationKind::ManyToMany => (
             EndpointShape {
                 owning: false,
                 is_list: true,
@@ -471,7 +471,7 @@ mod tests {
                     pk,
                 } = &b.relations[0]
                 else {
-                    panic!("expected ManyToOne");
+                    panic!("expected OneToMany");
                 };
                 assert_eq!(*child_ref, FieldId::new(order, 1));
                 assert_eq!(*parent_ref, FieldId::new(user, 0));
@@ -499,7 +499,7 @@ mod tests {
                     pk,
                 } = &b.relations[0]
                 else {
-                    panic!("expected ManyToOne");
+                    panic!("expected OneToMany");
                 };
                 assert_eq!(*child_ref, FieldId::new(user, 0));
                 assert_eq!(*parent_ref, FieldId::new(user, 1));
