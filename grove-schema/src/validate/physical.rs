@@ -4,9 +4,7 @@ use grove_types::Span;
 
 use super::Builder;
 use super::{FieldKind, error::SchemaValidationError};
-use crate::ast::{
-    ColumnMapping, Field as FieldDecl, FkMapping, ListStorage, RelationKind, TypeExpr,
-};
+use crate::ast::{ColumnMapping, Field as FieldDecl, FkMapping, ListStorage, TypeExpr};
 use crate::validated::{Column, ColumnId, Root, ScalarType, StructId, Table, TableId};
 
 impl<'s> Builder<'s> {
@@ -69,17 +67,10 @@ impl<'s> Builder<'s> {
             }
         }
         for rel in &self.schema.relations {
-            let is_one_to_many =
-                matches!(rel.kind.value, RelationKind::ManyToOne { owning: false });
             if rel.child.struct_name.value == struct_name {
                 match &rel.fk {
-                    FkMapping::Direct { child, parent } => {
-                        let table = if is_one_to_many {
-                            &parent.table
-                        } else {
-                            &child.table
-                        };
-                        candidates.insert(table);
+                    FkMapping::Direct { child, .. } => {
+                        candidates.insert(&child.table);
                     }
                     FkMapping::Indirect { a, .. } => {
                         candidates.insert(&a.target.table);
@@ -88,13 +79,8 @@ impl<'s> Builder<'s> {
             }
             if rel.parent.struct_name.value == struct_name {
                 match &rel.fk {
-                    FkMapping::Direct { child, parent } => {
-                        let table = if is_one_to_many {
-                            &child.table
-                        } else {
-                            &parent.table
-                        };
-                        candidates.insert(table);
+                    FkMapping::Direct { parent, .. } => {
+                        candidates.insert(&parent.table);
                     }
                     FkMapping::Indirect { b, .. } => {
                         candidates.insert(&b.target.table);
@@ -327,14 +313,8 @@ impl<'s> Builder<'s> {
         let parent_tid = self.struct_table[parent.index()];
         match &rel.fk {
             FkMapping::Direct { child, parent } => {
-                let (fk_tid, pk_tid) =
-                    if matches!(rel.kind.value, RelationKind::ManyToOne { owning: false }) {
-                        (parent_tid, child_tid)
-                    } else {
-                        (child_tid, parent_tid)
-                    };
-                self.claim_reference(fk_tid, &child.col, child.col.span);
-                self.claim_reference(pk_tid, &parent.col, parent.col.span);
+                self.claim_reference(child_tid, &child.col, child.col.span);
+                self.claim_reference(parent_tid, &parent.col, parent.col.span);
             }
             FkMapping::Indirect {
                 join_table, a, b, ..

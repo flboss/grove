@@ -325,7 +325,7 @@ mod tests {
     fn mutation_non_owning_row_ref_fields() {
         let schema = nested_schema();
         for source in [
-            "users.update({ manager = &users.first().unwrap() });",
+            "users.update({ manager = some(&users.first().unwrap()) });",
             "users.update({ subordinates = &users });",
             "users.update({ subordinates = [] });",
         ] {
@@ -355,7 +355,10 @@ mod tests {
             ["QT0046"]
         );
         assert_eq!(
-            error_codes("users.update({ manager = none });", &schema),
+            error_codes(
+                "users.update({ manager = some(users.first().unwrap()) });",
+                &schema
+            ),
             ["QT0046"]
         );
         assert_eq!(
@@ -367,7 +370,7 @@ mod tests {
         );
         assert_eq!(
             error_codes(
-                "users.update({ manager = &users.orders.flatten().first().unwrap() });",
+                "users.update({ manager = some(&users.orders.flatten().first().unwrap()) });",
                 &schema
             ),
             ["QT0045"]

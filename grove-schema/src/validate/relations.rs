@@ -14,6 +14,19 @@ impl<'s> Builder<'s> {
                 continue;
             };
             let is_self = child == parent;
+            let kind = rel.kind.value;
+            if is_self
+                && matches!(
+                    kind,
+                    RelationKind::OneToOne { owning: true }
+                        | RelationKind::ManyToOne { owning: true }
+                )
+            {
+                self.emit_error(SchemaValidationError::SelfOwningRelation {
+                    span: rel.kind.span,
+                });
+                continue;
+            }
 
             let child_fid = self
                 .field_index
@@ -75,10 +88,14 @@ impl<'s> Builder<'s> {
 
             let child_shape = match &child_field {
                 Field::Ref {
-                    owning, is_list, ..
+                    owning,
+                    is_list,
+                    optional,
+                    ..
                 } => Some(EndpointShape {
                     owning: *owning,
                     is_list: *is_list,
+                    optional: Some(*optional),
                 }),
                 _ => {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
@@ -91,10 +108,14 @@ impl<'s> Builder<'s> {
             };
             let parent_shape = match &parent_field {
                 Field::Ref {
-                    owning, is_list, ..
+                    owning,
+                    is_list,
+                    optional,
+                    ..
                 } => Some(EndpointShape {
                     owning: *owning,
                     is_list: *is_list,
+                    optional: Some(*optional),
                 }),
                 _ => {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
@@ -107,25 +128,15 @@ impl<'s> Builder<'s> {
             };
 
             if let (Some(child_shape), Some(parent_shape)) = (child_shape, parent_shape) {
-                let (expect_child, expect_parent) =
-                    expected_endpoint_shapes(rel.kind.value, is_self);
-                if child_shape != expect_child {
+                let (expect_child, expect_parent) = expected_endpoint_shapes(kind);
+                if !expect_child.accepts(child_shape) {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
                         span: rel.child.field_name.span,
                         struct_name: rel.child.struct_name.value.clone(),
                         field: rel.child.field_name.value.clone(),
                     });
                 }
-                if parent_shape != expect_parent {
-                    self.emit_error(SchemaValidationError::EndpointShapeMismatch {
-                        span: rel.parent.field_name.span,
-                        struct_name: rel.parent.struct_name.value.clone(),
-                        field: rel.parent.field_name.value.clone(),
-                    });
-                }
-                if matches!(rel.kind.value, RelationKind::ManyToOne { owning: false })
-                    && !matches!(&parent_field, Field::Ref { optional: true, .. })
-                {
+                if !expect_parent.accepts(parent_shape) {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
                         span: rel.parent.field_name.span,
                         struct_name: rel.parent.struct_name.value.clone(),
@@ -173,13 +184,13 @@ impl<'s> Builder<'s> {
                 }
             };
 
-            let relation = match rel.kind.value {
+            let relation = match kind {
                 RelationKind::OneToOne { owning } => {
                     let RelationColumns::Direct { fk, pk } = columns else {
                         unreachable!("OneToOne uses a direct FK mapping")
                     };
                     Relation::OneToOne {
-                        owning: owning && !is_self,
+                        owning,
                         left_ref: child_fid,
                         right_ref: parent_fid,
                         fk,
@@ -191,7 +202,7 @@ impl<'s> Builder<'s> {
                         unreachable!("ManyToOne uses a direct FK mapping")
                     };
                     Relation::ManyToOne {
-                        owning: owning && !is_self,
+                        owning,
                         left_ref: child_fid,
                         right_ref: parent_fid,
                         fk,
@@ -239,7 +250,6 @@ impl<'s> Builder<'s> {
     ) -> Result<RelationColumns, SchemaValidationError> {
         let child_tid = self.struct_table[child.index()];
         let parent_tid = self.struct_table[parent.index()];
-        let is_one_to_many = matches!(rel.kind.value, RelationKind::ManyToOne { owning: false });
         let is_many_to_many = matches!(rel.kind.value, RelationKind::ManyToMany);
         match &rel.fk {
             FkMapping::Direct { child, parent } => {
@@ -248,11 +258,8 @@ impl<'s> Builder<'s> {
                         span: rel.kind.span,
                     });
                 }
-                let (fk_tid, pk_tid) = if is_one_to_many {
-                    (parent_tid, child_tid)
-                } else {
-                    (child_tid, parent_tid)
-                };
+                let fk_tid = child_tid;
+                let pk_tid = parent_tid;
                 let fk = self
                     .column_index
                     .get(&(fk_tid, child.col.as_str()))
@@ -269,7 +276,7 @@ impl<'s> Builder<'s> {
                 join_table, a, b, ..
             } => {
                 if !is_many_to_many {
-                    return Err(SchemaValidationError::ViaOnOwning {
+                    return Err(SchemaValidationError::ViaOnDirect {
                         span: rel.kind.span,
                     });
                 }
@@ -310,63 +317,72 @@ impl<'s> Builder<'s> {
 struct EndpointShape {
     owning: bool,
     is_list: bool,
+    optional: Option<bool>,
 }
 
-fn expected_endpoint_shapes(kind: RelationKind, is_self: bool) -> (EndpointShape, EndpointShape) {
+impl EndpointShape {
+    fn non_owning_single(optional: bool) -> Self {
+        EndpointShape {
+            owning: false,
+            is_list: false,
+            optional: Some(optional),
+        }
+    }
+
+    fn non_owning_list() -> Self {
+        EndpointShape {
+            owning: false,
+            is_list: true,
+            optional: Some(false),
+        }
+    }
+
+    fn owning_single() -> Self {
+        EndpointShape {
+            owning: true,
+            is_list: false,
+            optional: None,
+        }
+    }
+
+    fn owning_list() -> Self {
+        EndpointShape {
+            owning: true,
+            is_list: true,
+            optional: Some(false),
+        }
+    }
+
+    fn accepts(self, actual: EndpointShape) -> bool {
+        self.owning == actual.owning
+            && self.is_list == actual.is_list
+            && self
+                .optional
+                .is_none_or(|optional| Some(optional) == actual.optional)
+    }
+}
+
+fn expected_endpoint_shapes(kind: RelationKind) -> (EndpointShape, EndpointShape) {
     match kind {
-        RelationKind::OneToOne { .. } => (
-            EndpointShape {
-                owning: false,
-                is_list: false,
-            },
-            if is_self {
-                EndpointShape {
-                    owning: false,
-                    is_list: false,
-                }
-            } else {
-                EndpointShape {
-                    owning: true,
-                    is_list: false,
-                }
-            },
+        RelationKind::OneToOne { owning: true } => (
+            EndpointShape::non_owning_single(false),
+            EndpointShape::owning_single(),
+        ),
+        RelationKind::OneToOne { owning: false } => (
+            EndpointShape::non_owning_single(true),
+            EndpointShape::non_owning_single(true),
         ),
         RelationKind::ManyToOne { owning: true } => (
-            EndpointShape {
-                owning: false,
-                is_list: false,
-            },
-            if is_self {
-                EndpointShape {
-                    owning: false,
-                    is_list: true,
-                }
-            } else {
-                EndpointShape {
-                    owning: true,
-                    is_list: true,
-                }
-            },
+            EndpointShape::non_owning_single(false),
+            EndpointShape::owning_list(),
         ),
         RelationKind::ManyToOne { owning: false } => (
-            EndpointShape {
-                owning: false,
-                is_list: true,
-            },
-            EndpointShape {
-                owning: false,
-                is_list: false,
-            },
+            EndpointShape::non_owning_single(true),
+            EndpointShape::non_owning_list(),
         ),
         RelationKind::ManyToMany => (
-            EndpointShape {
-                owning: false,
-                is_list: true,
-            },
-            EndpointShape {
-                owning: false,
-                is_list: true,
-            },
+            EndpointShape::non_owning_list(),
+            EndpointShape::non_owning_list(),
         ),
     }
 }
@@ -699,7 +715,7 @@ mod tests {
     #[test]
     fn relation_self_endpoint_excluded() {
         stage_relations(
-            "root users: User; struct User { profile: &User } \
+            "root users: User; struct User { profile: &?User } \
              rel User.profile <-> User.profile (users.a_id -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0019"]);
@@ -709,7 +725,7 @@ mod tests {
     }
 
     #[test]
-    fn column_mismatch_via_on_owning() {
+    fn via_on_direct_rejected() {
         stage_relations(
             "root users: User; struct User { orders: List<Order> } struct Order { user: &User } \
              rel Order.user <<=> User.orders via user_roles[order_id -> orders.id, user_id -> users.id];",

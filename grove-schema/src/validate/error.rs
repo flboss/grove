@@ -87,6 +87,9 @@ pub(crate) enum SchemaValidationError {
     ViaOnOwning {
         span: Span,
     },
+    SelfOwningRelation {
+        span: Span,
+    },
     DirectOnManyToMany {
         span: Span,
     },
@@ -335,6 +338,14 @@ impl From<SchemaValidationError> for Diagnostic {
                 "relation type doesn't support `via`",
             )
             .with_note("an owning or OneToMany relation requires a direct mapping, not `via`"),
+            SelfOwningRelation { span } => Diagnostic::error(
+                "SV0026",
+                "self-relation cannot be owning",
+                span,
+                "owning self-relation",
+            )
+            .with_help("use the non-owning arrow `<->` or `<<->` for a self-relation")
+            .with_note("a struct cannot own itself"),
             DirectOnManyToMany { span } => Diagnostic::error(
                 "SV0018",
                 "direct mapping on M:N relation",
