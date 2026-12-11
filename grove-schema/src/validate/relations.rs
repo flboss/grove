@@ -748,4 +748,155 @@ mod tests {
             },
         );
     }
+
+    #[test]
+    fn relations_non_owning_one_to_one() {
+        stage_relations(
+            "root users: User; root profiles: Profile; \
+             struct User { profile: &?Profile } struct Profile { user: &?User } \
+             rel Profile.user <-> User.profile (profiles.user_id -> users.id);",
+            |b| {
+                assert!(b.diags.is_empty());
+                let user = *b.struct_index.get("User").unwrap();
+                let profile = *b.struct_index.get("Profile").unwrap();
+                let Relation::OneToOne {
+                    owning,
+                    left_ref,
+                    right_ref,
+                    fk,
+                    pk,
+                } = &b.relations[0]
+                else {
+                    panic!("expected OneToOne");
+                };
+                assert!(!*owning);
+                assert_eq!(*left_ref, FieldId::new(profile, 0));
+                assert_eq!(*right_ref, FieldId::new(user, 0));
+                assert_eq!(
+                    *fk,
+                    b.column_index[&(b.struct_table[profile.index()], "user_id")]
+                );
+                assert_eq!(*pk, b.column_index[&(b.struct_table[user.index()], "id")]);
+            },
+        );
+    }
+
+    #[test]
+    fn relations_self_non_owning_one_to_one() {
+        stage_relations(
+            "root users: User; struct User { a: &?User, b: &?User } \
+             rel User.a <-> User.b (users.a_id -> users.id);",
+            |b| {
+                assert!(b.diags.is_empty());
+                let user = *b.struct_index.get("User").unwrap();
+                let Relation::OneToOne {
+                    owning,
+                    left_ref,
+                    right_ref,
+                    fk,
+                    pk,
+                } = &b.relations[0]
+                else {
+                    panic!("expected OneToOne");
+                };
+                assert!(!*owning);
+                assert_eq!(*left_ref, FieldId::new(user, 0));
+                assert_eq!(*right_ref, FieldId::new(user, 1));
+                assert_eq!(*fk, b.column_index[&(b.struct_table[user.index()], "a_id")]);
+                assert_eq!(*pk, b.column_index[&(b.struct_table[user.index()], "id")]);
+            },
+        );
+    }
+
+    #[test]
+    fn owning_one_to_one_optional_parent() {
+        stage_relations(
+            "root users: User; struct User { profile: ?Profile } struct Profile { user: &User } \
+             rel Profile.user <=> User.profile (profiles.user_id -> users.id);",
+            |b| {
+                assert!(b.diags.is_empty());
+                assert!(matches!(
+                    b.structs
+                        .iter()
+                        .flat_map(|s| s.fields.iter())
+                        .find(|f| matches!(f, Field::Ref { name, .. } if name == "profile")),
+                    Some(Field::Ref {
+                        optional: true,
+                        owning: true,
+                        ..
+                    })
+                ));
+            },
+        );
+    }
+
+    #[test]
+    fn owning_one_to_one_optional_backref_rejected() {
+        stage_relations(
+            "root users: User; struct User { profile: ?Profile } struct Profile { user: &?User } \
+             rel Profile.user <=> User.profile (profiles.user_id -> users.id);",
+            |b| {
+                assert_eq!(codes(&b.diags), vec!["SV0014"]);
+            },
+        );
+    }
+
+    #[test]
+    fn non_owning_one_to_one_required_ref_rejected() {
+        stage_relations(
+            "root users: User; root profiles: Profile; \
+             struct User { profile: &Profile } struct Profile { user: &User } \
+             rel Profile.user <-> User.profile (profiles.user_id -> users.id);",
+            |b| {
+                assert_eq!(codes(&b.diags), vec!["SV0014", "SV0014"]);
+            },
+        );
+    }
+
+    #[test]
+    fn owning_many_to_one_optional_backref_rejected() {
+        stage_relations(
+            "root users: User; struct User { orders: List<Order> } struct Order { user: &?User } \
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
+            |b| {
+                assert_eq!(codes(&b.diags), vec!["SV0014"]);
+            },
+        );
+    }
+
+    #[test]
+    fn non_owning_many_to_one_required_ref_rejected() {
+        stage_relations(
+            "root images: Image; root messages: Message; \
+             struct Image { messages: &List<Message> } struct Message { image: &Image } \
+             rel Message.image <<-> Image.messages (messages.image_id -> images.id);",
+            |b| {
+                assert_eq!(codes(&b.diags), vec!["SV0014"]);
+            },
+        );
+    }
+
+    #[test]
+    fn self_owning_one_to_one_rejected() {
+        stage_relations(
+            "root users: User; struct User { a: &?User, b: &?User } \
+             rel User.a <=> User.b (users.a_id -> users.id);",
+            |b| {
+                assert_eq!(codes(&b.diags), vec!["SV0026"]);
+                assert!(b.relations.is_empty());
+            },
+        );
+    }
+
+    #[test]
+    fn self_owning_many_to_one_rejected() {
+        stage_relations(
+            "root users: User; struct User { manager: &?User, subordinates: &List<User> } \
+             rel User.manager <<=> User.subordinates (users.manager_id -> users.id);",
+            |b| {
+                assert_eq!(codes(&b.diags), vec!["SV0026"]);
+                assert!(b.relations.is_empty());
+            },
+        );
+    }
 }
