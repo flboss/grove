@@ -321,7 +321,12 @@ impl SqliteWriteTxn<'_, '_> {
     fn relation_key_columns(&self, rel: RelationId) -> Result<(ColumnId, ColumnId), ExecError> {
         match self.schema.relations.get(rel.index()) {
             Some(
-                Relation::OneToOne { fk, pk, .. }
+                Relation::OneToOne {
+                    owning: true,
+                    fk,
+                    pk,
+                    ..
+                }
                 | Relation::ManyToOne {
                     owning: true,
                     fk,
@@ -329,12 +334,13 @@ impl SqliteWriteTxn<'_, '_> {
                     ..
                 },
             ) => Ok((*fk, *pk)),
-            Some(Relation::ManyToOne { owning: false, .. } | Relation::ManyToMany { .. }) => {
-                Err(ExecError::Unsupported {
-                    message: "inserting through non-owning relations is not implemented"
-                        .to_string(),
-                })
-            }
+            Some(
+                Relation::OneToOne { owning: false, .. }
+                | Relation::ManyToOne { owning: false, .. }
+                | Relation::ManyToMany { .. },
+            ) => Err(ExecError::Unsupported {
+                message: "inserting through non-owning relations is not implemented".to_string(),
+            }),
             None => Err(ExecError::Internal {
                 message: format!("unknown relation id {}", rel.index()),
             }),

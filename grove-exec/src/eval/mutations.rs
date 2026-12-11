@@ -165,8 +165,8 @@ mod tests {
                     bio: String,
                     user: &User,
                 }
-                rel Order.user <<-> User.orders (orders.user_id -> users.id);
-                rel Profile.user <-> User.profile (profiles.user_id -> users.id);
+                rel Order.user <<=> User.orders (orders.user_id -> users.id);
+                rel Profile.user <=> User.profile (profiles.user_id -> users.id);
                 "#,
             )
             .0
@@ -244,8 +244,8 @@ mod tests {
                     id: Int,
                     order: &Order,
                 }
-                rel Order.user <<-> User.orders (orders.user_id -> users.id);
-                rel Item.order <<-> Order.items (items.order_id -> orders.id);
+                rel Order.user <<=> User.orders (orders.user_id -> users.id);
+                rel Item.order <<=> Order.items (items.order_id -> orders.id);
                 "#,
             )
             .0
@@ -282,7 +282,7 @@ mod tests {
                     name: String,
                     parent: &?Parent,
                 }
-                rel Parent.children <->> Child.parent (children.parent_id -> parents.id);
+                rel Child.parent <<-> Parent.children (children.parent_id -> parents.id);
                 "#,
             )
             .0
@@ -409,9 +409,9 @@ mod tests {
                     label: String,
                     orders: &List<Order>,
                 }
-                rel Order.user <<-> User.orders (orders.user_id -> users.id);
-                rel Image.users <->> User.favorite (users.favorite_id -> images.id);
-                rel Image.orders <->> Order.image (orders.image_id -> images.id);
+                rel Order.user <<=> User.orders (orders.user_id -> users.id);
+                rel User.favorite <<-> Image.users (users.favorite_id -> images.id);
+                rel Order.image <<-> Image.orders (orders.image_id -> images.id);
                 rel Tag.orders <<->> Order.tags
                     via order_tags[tag_id -> tags.id, order_id -> orders.id];
                 "#,
@@ -463,7 +463,7 @@ mod tests {
                     users: &List<User>,
                 }
                 rel User.manager <<-> User.subordinates (users.manager_id -> users.id);
-                rel Order.user <<-> User.orders (orders.user_id -> users.id);
+                rel Order.user <<=> User.orders (orders.user_id -> users.id);
                 rel Tag.users <<->> User.tags
                     via user_tags[tag_id -> tags.id, user_id -> users.id];
                 "#,
