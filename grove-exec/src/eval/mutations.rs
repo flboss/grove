@@ -378,6 +378,84 @@ mod tests {
         SqliteBackend::new(conn, schema).unwrap()
     }
 
+    pub(super) fn one_to_one_link_schema() -> ValidatedSchema {
+        grove_schema::validate(
+            grove_schema::parse_schema(
+                r#"
+                root users: User;
+                root badges: Badge;
+                struct User {
+                    id: Int,
+                    name: String,
+                    badge: &?Badge,
+                }
+                struct Badge {
+                    id: Int,
+                    label: String,
+                    user: &?User,
+                }
+                rel User.badge <-> Badge.user (users.badge_id -> badges.id);
+                "#,
+            )
+            .0
+            .expect("invalid one-to-one link schema"),
+        )
+        .0
+        .expect("invalid one-to-one link schema")
+    }
+
+    pub(super) fn one_to_one_link_backend(schema: &ValidatedSchema) -> SqliteBackend<'_> {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE users(id INTEGER, name TEXT, badge_id INTEGER);
+             CREATE TABLE badges(id INTEGER, label TEXT);
+             INSERT INTO users(id, name, badge_id) VALUES
+                 (1, 'alice', 10),
+                 (2, 'bob', NULL),
+                 (3, 'carol', 11);
+             INSERT INTO badges(id, label) VALUES
+                 (10, 'gold'),
+                 (11, 'silver'),
+                 (12, 'bronze');",
+        )
+        .unwrap();
+        SqliteBackend::new(conn, schema).unwrap()
+    }
+
+    pub(super) fn self_one_to_one_schema() -> ValidatedSchema {
+        grove_schema::validate(
+            grove_schema::parse_schema(
+                r#"
+                root users: User;
+                struct User {
+                    id: Int,
+                    name: String,
+                    a: &?User,
+                    b: &?User,
+                }
+                rel User.a <-> User.b (users.a_id -> users.id);
+                "#,
+            )
+            .0
+            .expect("invalid self one-to-one schema"),
+        )
+        .0
+        .expect("invalid self one-to-one schema")
+    }
+
+    pub(super) fn self_one_to_one_backend(schema: &ValidatedSchema) -> SqliteBackend<'_> {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE users(id INTEGER, name TEXT, a_id INTEGER);
+             INSERT INTO users(id, name, a_id) VALUES
+                 (1, 'one', NULL),
+                 (2, 'two', 1),
+                 (3, 'three', NULL);",
+        )
+        .unwrap();
+        SqliteBackend::new(conn, schema).unwrap()
+    }
+
     pub(super) fn nested_link_schema() -> ValidatedSchema {
         grove_schema::validate(
             grove_schema::parse_schema(

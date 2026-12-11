@@ -236,6 +236,23 @@ mod tests {
     }
 
     #[test]
+    fn delete_non_owning_one_to_one_fk_cleared() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+
+        let result = run(
+            r#"
+            badges.find(id == 10).unwrap().delete();
+            users.find(id == 1).unwrap().badge
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(result, Some(Val::None));
+    }
+
+    #[test]
     fn delete_self_ref_fk_cleared() {
         let schema = self_ref_schema();
         let backend = self_ref_backend(&schema);
