@@ -47,9 +47,10 @@ pub enum TokenKind {
     Arrow,
 
     // Relation arrows
-    OneToOne,
-    ManyToOne,
-    OneToMany,
+    OneToOneNonOwning,
+    OneToOneOwning,
+    ManyToOneNonOwning,
+    ManyToOneOwning,
     ManyToMany,
 
     Eof,

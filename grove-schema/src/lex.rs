@@ -120,9 +120,10 @@ impl<'src> Lexer<'src> {
     fn scan_arrow_or_langle(&mut self, start: usize) -> Token {
         for (pattern, kind) in [
             ("<->>", TokenKind::ManyToMany),
-            ("<->", TokenKind::ManyToOne),
-            ("->>", TokenKind::OneToMany),
-            ("->", TokenKind::OneToOne),
+            ("<=>", TokenKind::ManyToOneOwning),
+            ("<->", TokenKind::ManyToOneNonOwning),
+            ("=>", TokenKind::OneToOneOwning),
+            ("->", TokenKind::OneToOneNonOwning),
         ] {
             if self.source[self.pos..].starts_with(pattern) {
                 self.pos += pattern.len();
@@ -499,21 +500,22 @@ mod tests {
 
     #[test]
     fn langle_rangle_arrow_disambiguation() {
-        let mut lex = Lexer::new("< <<->> > <->");
+        let mut lex = Lexer::new("<<<->>><->");
         assert_token!(lex, TokenKind::LAngle);
         assert_token!(lex, TokenKind::ManyToMany);
         assert_token!(lex, TokenKind::RAngle);
-        assert_token!(lex, TokenKind::OneToOne);
+        assert_token!(lex, TokenKind::OneToOneNonOwning);
         assert_eof!(lex);
     }
 
     #[test]
     fn relation_arrows() {
-        let mut lex = Lexer::new("<<->> <<-> <->> <->");
+        let mut lex = Lexer::new("<-><=><<-><<=><<->>");
+        assert_token!(lex, TokenKind::OneToOneNonOwning);
+        assert_token!(lex, TokenKind::OneToOneOwning);
+        assert_token!(lex, TokenKind::ManyToOneNonOwning);
+        assert_token!(lex, TokenKind::ManyToOneOwning);
         assert_token!(lex, TokenKind::ManyToMany);
-        assert_token!(lex, TokenKind::ManyToOne);
-        assert_token!(lex, TokenKind::OneToMany);
-        assert_token!(lex, TokenKind::OneToOne);
         assert_eof!(lex);
     }
 

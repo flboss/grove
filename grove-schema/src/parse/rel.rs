@@ -47,9 +47,10 @@ impl<'src> Parser<'src> {
     fn parse_kind(&mut self) -> PResult<Spanned<RelationKind>> {
         let token = self.advance();
         let kind = match token.value {
-            TokenKind::OneToOne => RelationKind::OneToOne { owning: true },
-            TokenKind::ManyToOne => RelationKind::ManyToOne { owning: true },
-            TokenKind::OneToMany => RelationKind::ManyToOne { owning: false },
+            TokenKind::OneToOneNonOwning => RelationKind::OneToOne { owning: false },
+            TokenKind::OneToOneOwning => RelationKind::OneToOne { owning: true },
+            TokenKind::ManyToOneNonOwning => RelationKind::ManyToOne { owning: false },
+            TokenKind::ManyToOneOwning => RelationKind::ManyToOne { owning: true },
             TokenKind::ManyToMany => RelationKind::ManyToMany,
             _ => {
                 self.emit_error(SchemaSyntaxError::ExpectedRelArrow { span: token.span });
@@ -150,7 +151,7 @@ mod tests {
     #[test]
     fn rel_one_to_one() {
         let (schema, diags) =
-            parse_schema("rel Profile.user <-> User.profile (profiles.user_id -> users.id);");
+            parse_schema("rel Profile.user <=> User.profile (profiles.user_id -> users.id);");
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
         assert_eq!(rel.child.struct_name.value, "Profile");
@@ -172,7 +173,7 @@ mod tests {
     #[test]
     fn rel_many_to_one() {
         let (schema, diags) =
-            parse_schema("rel Order.user <<-> User.orders (orders.user_id -> users.id);");
+            parse_schema("rel Order.user <<=> User.orders (orders.user_id -> users.id);");
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
         assert_eq!(rel.child.struct_name.value, "Order");
@@ -219,7 +220,7 @@ mod tests {
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
         assert_eq!(rel.child.struct_name.value, "User");
-        assert_eq!(rel.kind.value, RelationKind::ManyToOne { owning: true });
+        assert_eq!(rel.kind.value, RelationKind::ManyToOne { owning: false });
         assert_eq!(rel.parent.struct_name.value, "User");
         assert_eq!(rel.parent.field_name.value, "subordinates");
     }

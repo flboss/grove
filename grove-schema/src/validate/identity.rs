@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn enum_as_relation_endpoint_rejected() {
         stage_identity(
-            "enum P { A => 1 } struct S {} rel P.x <-> S.y (a.a -> b.b);",
+            "enum P { A => 1 } struct S {} rel P.x <=> S.y (a.a -> b.b);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0025"]);
             },
@@ -153,16 +153,16 @@ mod tests {
 
     #[test]
     fn unknown_relation_endpoint() {
-        stage_identity("rel Profile.user <-> User.profile (a.a -> b.b);", |b| {
+        stage_identity("rel Profile.user <=> User.profile (a.a -> b.b);", |b| {
             assert_eq!(codes(&b.diags), vec!["SV0001", "SV0001"]);
             assert!(b.relation_endpoint_fields.is_empty());
         });
     }
 
     #[test]
-    fn one_to_many_claims_both_endpoints() {
+    fn non_owning_many_to_one_claims_both_endpoints() {
         stage_identity(
-            "struct A {} struct B {} rel A.x <->> B.y (a.a -> b.b);",
+            "struct A {} struct B {} rel B.y <<-> A.x (a.a -> b.b);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.relation_endpoint_fields.len(), 2);
@@ -185,7 +185,7 @@ mod tests {
         stage_identity(
             "root users: Missing; \
              struct User { manager: Missing, orders: List<Missing> } \
-             rel Missing.x <<-> User.y (a.a -> b.b);",
+             rel Missing.x <<=> User.y (a.a -> b.b);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0001"]);
                 assert_eq!(b.diags[0].labels.len(), 4);
@@ -205,7 +205,7 @@ mod tests {
     fn relation_claims_both_endpoints() {
         stage_identity(
             "struct User { orders: List<Order> } struct Order {} \
-             rel Order.user <<-> User.orders (a.a -> b.b);",
+             rel Order.user <<=> User.orders (a.a -> b.b);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.relation_endpoint_fields.len(), 2);

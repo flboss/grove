@@ -262,10 +262,10 @@ mod tests {
         struct Profile { bio: String, user: &User }\n\
         struct DiscountCode { percent: Dec, orders: &List<Order> }\n\
         struct Role { users: &List<User> }\n\
-        rel Order.user <<-> User.orders (orders.user_id -> users.id);\n\
+        rel Order.user <<=> User.orders (orders.user_id -> users.id);\n\
         rel User.manager <<-> User.subordinates (users.manager_id -> users.id);\n\
-        rel Profile.user <-> User.profile (profiles.user_id -> users.id);\n\
-        rel DiscountCode.orders <->> Order.discount (orders.discount_id -> discount_codes.id);\n\
+        rel Profile.user <=> User.profile (profiles.user_id -> users.id);\n\
+        rel Order.discount <<-> DiscountCode.orders (orders.discount_id -> discount_codes.id);\n\
         rel Role.users <<->> User.roles via user_roles[role_id -> roles.id, user_id -> users.id];\n";
 
     #[test]
@@ -396,7 +396,7 @@ mod tests {
         let (schema, parse_diags) = parse_schema(
             "root profiles: Profile; root users: User; \
              struct Profile { user: &User, bio: String } struct User { profile: Profile } \
-             rel Profile.user <-> User.profile (profiles.user_id -> users.id);",
+             rel Profile.user <=> User.profile (profiles.user_id -> users.id);",
         );
         assert!(
             parse_diags.is_empty(),

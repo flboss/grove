@@ -168,7 +168,7 @@ mod tests {
         stage_ownership(
             "root profiles: Profile; root users: User; \
              struct Profile { user: &User, bio: String } struct User { profile: Profile } \
-             rel Profile.user <-> User.profile (profiles.user_id -> users.id);",
+             rel Profile.user <=> User.profile (profiles.user_id -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0020"]);
                 assert_eq!(b.roots.len(), 1);
@@ -182,7 +182,7 @@ mod tests {
         stage_ownership(
             "root users: User; root orders: Order; \
              struct User { orders: List<Order> } struct Order { user: &User } \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0020"]);
                 assert_eq!(b.roots.len(), 1);
@@ -196,7 +196,7 @@ mod tests {
         stage_ownership(
             "root users: User; root messages: Message; \
              struct User { messages: &List<Message> } struct Message { user: &?User } \
-             rel User.messages <->> Message.user (messages.user_id -> users.id);",
+             rel Message.user <<-> User.messages (messages.user_id -> users.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.roots.len(), 2);
@@ -223,8 +223,8 @@ mod tests {
              struct User { orders: List<Order> } \
              struct Order { user: &User, items: List<Item> } \
              struct Item { order: &Order } \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id); \
-             rel Item.order <<-> Order.items (items.order_id -> orders.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id); \
+             rel Item.order <<=> Order.items (items.order_id -> orders.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.roots.len(), 1);
@@ -237,8 +237,8 @@ mod tests {
         stage_ownership(
             "struct A { as_child: &B, as_parent: List<B> } \
              struct B { as_child: &A, as_parent: List<A> } \
-             rel A.as_child <<-> B.as_parent (a.fk_to_b -> b.id); \
-             rel B.as_child <<-> A.as_parent (b.fk_to_a -> a.id);",
+             rel A.as_child <<=> B.as_parent (a.fk_to_b -> b.id); \
+             rel B.as_child <<=> A.as_parent (b.fk_to_a -> a.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0022", "SV0022"]);
                 assert!(b.roots.is_empty());
@@ -252,8 +252,8 @@ mod tests {
             "struct Middle { items: List<Leaf>, top: &Top } \
              struct Leaf { middle: &Middle } \
              struct Top { middles: List<Middle> } \
-             rel Leaf.middle <<-> Middle.items (leaf.middle_id -> middle.id); \
-             rel Middle.top <<-> Top.middles (middle.top_id -> top.id);",
+             rel Leaf.middle <<=> Middle.items (leaf.middle_id -> middle.id); \
+             rel Middle.top <<=> Top.middles (middle.top_id -> top.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0024", "SV0022", "SV0022"]);
             },
@@ -265,8 +265,8 @@ mod tests {
         stage_ownership(
             "root p1: P1; root p2: P2; \
              struct P1 { cs: List<C> } struct P2 { cs: List<C> } struct C { p1: &P1, p2: &P2 } \
-             rel C.p1 <<-> P1.cs (c.p1_id -> p1.id); \
-             rel C.p2 <<-> P2.cs (c.p2_id -> p2.id);",
+             rel C.p1 <<=> P1.cs (c.p1_id -> p1.id); \
+             rel C.p2 <<=> P2.cs (c.p2_id -> p2.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0023"]);
                 assert!(b.diags[0].message.contains("P1"));
@@ -281,8 +281,8 @@ mod tests {
         stage_ownership(
             "root a: A; root b: B; \
              struct A { c: ?C } struct B { c: ?C } struct C { a: &A, b: &B } \
-             rel C.a <-> A.c (c.a_id -> a.id); \
-             rel C.b <-> B.c (c.b_id -> b.id);",
+             rel C.a <=> A.c (c.a_id -> a.id); \
+             rel C.b <=> B.c (c.b_id -> b.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0023"]);
             },
@@ -294,8 +294,8 @@ mod tests {
         stage_ownership(
             "root p: P; \
              struct P { as: List<C>, bs: List<C> } struct C { a: &P, b: &P } \
-             rel C.a <<-> P.as (c.a_id -> p.id); \
-             rel C.b <<-> P.bs (c.b_id -> p.id);",
+             rel C.a <<=> P.as (c.a_id -> p.id); \
+             rel C.b <<=> P.bs (c.b_id -> p.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.roots.len(), 1);

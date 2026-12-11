@@ -417,7 +417,7 @@ mod tests {
     fn struct_resolved_solely_via_relation() {
         stage_physical(
             "struct User { orders: List<Order> } struct Order {} \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.struct_index.len(), 2);
@@ -447,7 +447,7 @@ mod tests {
     fn relation_pk_reuses_declared_column() {
         stage_physical(
             "root users: User; struct User { id: Int } struct Order {} \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 let user = *b.struct_index.get("User").unwrap();
@@ -477,7 +477,7 @@ mod tests {
     #[test]
     fn struct_table_mismatch() {
         stage_physical(
-            "root a: A; struct A {} struct B {} rel A.x <-> B.y (bx.fk -> bx.pk);",
+            "root a: A; struct A {} struct B {} rel A.x <=> B.y (bx.fk -> bx.pk);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0003"]);
                 assert_eq!(b.tables.len(), 1);
@@ -492,7 +492,7 @@ mod tests {
     fn duplicate_table_name_second_struct_excluded() {
         stage_physical(
             "struct C {} struct D {} struct E {} struct F {} \
-             rel C.p <-> E.e (t.fk -> e.pk); rel D.q <-> F.f (t.fk2 -> f.pk);",
+             rel C.p <=> E.e (t.fk -> e.pk); rel D.q <=> F.f (t.fk2 -> f.pk);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0005"]);
                 assert_eq!(b.diags[0].labels.len(), 2);
@@ -657,10 +657,10 @@ mod tests {
     }
 
     #[test]
-    fn one_to_many_swap_table_roles() {
+    fn non_owning_many_to_one_table_roles() {
         stage_physical(
             "struct Image {} struct Message {} \
-             rel Image.messages <->> Message.image (messages.image_id -> images.id);",
+             rel Message.image <<-> Image.messages (messages.image_id -> images.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 let image = *b.struct_index.get("Image").unwrap();
@@ -740,10 +740,10 @@ mod tests {
     }
 
     #[test]
-    fn one_to_many_pk_reuses_declared_column() {
+    fn non_owning_many_to_one_pk_reuses_declared_column() {
         stage_physical(
             "root images: Image; struct Image { id: Int } struct Message {} \
-             rel Image.messages <->> Message.image (messages.image_id -> images.id);",
+             rel Message.image <<-> Image.messages (messages.image_id -> images.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 let image = *b.struct_index.get("Image").unwrap();

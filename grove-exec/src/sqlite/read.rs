@@ -432,37 +432,11 @@ impl Storage for SqliteBackend<'_> {
                         left_ref, fk, pk, ..
                     }
                     | Relation::ManyToOne {
-                        owning: true,
-                        left_ref,
-                        fk,
-                        pk,
-                        ..
+                        left_ref, fk, pk, ..
                     } => {
                         let fk_col = quote(schema.column_name(*fk));
                         let pk_col = quote(schema.column_name(*pk));
                         let on = if fetch_ep != *left_ref {
-                            format!("g$f.{fk_col} = g$k.{pk_col}")
-                        } else {
-                            format!("g$f.{pk_col} = g$k.{fk_col}")
-                        };
-                        format!("{fetched_table} AS g$f JOIN {known_table} AS g$k ON {on}")
-                    }
-                    Relation::ManyToOne {
-                        owning: false,
-                        left_ref,
-                        right_ref,
-                        fk,
-                        pk,
-                        ..
-                    } => {
-                        let fk_ref = if left_ref.struct_id() == right_ref.struct_id() {
-                            *left_ref
-                        } else {
-                            *right_ref
-                        };
-                        let fk_col = quote(schema.column_name(*fk));
-                        let pk_col = quote(schema.column_name(*pk));
-                        let on = if fetch_ep != fk_ref {
                             format!("g$f.{fk_col} = g$k.{pk_col}")
                         } else {
                             format!("g$f.{pk_col} = g$k.{fk_col}")
@@ -1131,12 +1105,12 @@ mod tests {
         let backend = test_backend(&schema);
         let images = testdata::struct_id(&schema, "Image");
         let messages = testdata::struct_id(&schema, "Message");
-        let rel = rel_named(&schema, "Image", "messages", "Message", "image");
+        let rel = rel_named(&schema, "Message", "image", "Image", "messages");
         let body = testdata::field_id(&schema, messages, "body");
         let groups = backend
             .fetch_related(
                 rel,
-                true,
+                false,
                 &[Key(1), Key(2)],
                 &[body],
                 &FetchConstraints::EMPTY,
@@ -1150,7 +1124,7 @@ mod tests {
         let groups = backend
             .fetch_related(
                 rel,
-                false,
+                true,
                 &[Key(1), Key(4)],
                 &[title],
                 &FetchConstraints::EMPTY,

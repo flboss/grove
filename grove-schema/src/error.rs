@@ -497,27 +497,27 @@ impl From<SchemaSyntaxError> for Diagnostic {
             .with_help("add at least one variant to the enum"),
             ExpectedRelEndpointStruct { span } => Diagnostic::error(
                 "SP0041",
-                "expected a struct name for the relation endpoint",
+                "expected a struct name for the relationship endpoint",
                 span,
                 "expected an identifier",
             ),
             ExpectedRelEndpointDot { span } => Diagnostic::error(
                 "SP0042",
-                "expected `.` after the relation endpoint struct",
+                "expected `.` after the relationship endpoint struct",
                 span,
                 "expected `.`",
             ),
             ExpectedRelEndpointField { span } => Diagnostic::error(
                 "SP0043",
-                "expected a field name for the relation endpoint",
+                "expected a field name for the relationship endpoint",
                 span,
                 "expected an identifier",
             ),
             ExpectedRelArrow { span } => Diagnostic::error(
                 "SP0044",
-                "expected a relation arrow",
+                "expected a relationship arrow",
                 span,
-                "expected one of `<->`, `<<->`, `<->>`, or `<<->>`",
+                "expected one of `<->`, `<=>`, `<<->`, `<<=>`, or `<<->>`",
             ),
             ExpectedRelSemicolon { span } => Diagnostic::error(
                 "SP0045",

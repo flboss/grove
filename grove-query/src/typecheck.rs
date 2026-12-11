@@ -105,7 +105,7 @@ mod tests {
             user: &User,
             username: String
         }
-        rel Profile.user <-> User.profile (profiles.user_id -> users.id);
+        rel Profile.user <=> User.profile (profiles.user_id -> users.id);
     "#;
 
     pub(super) fn test_schema() -> ValidatedSchema {
@@ -137,8 +137,8 @@ mod tests {
             title: String,
             orders: &List<Order>,
         }
-        rel Order.user <<-> User.orders (orders.user_id -> users.id);
-        rel Image.orders <->> Order.image (orders.image_id -> images.id);
+        rel Order.user <<=> User.orders (orders.user_id -> users.id);
+        rel Order.image <<-> Image.orders (orders.image_id -> images.id);
     "#;
 
     pub(super) fn mutation_schema() -> ValidatedSchema {
@@ -336,8 +336,8 @@ mod tests {
             order: &Order,
         }
         rel User.manager <<-> User.subordinates (users.manager_id -> users.id);
-        rel Order.user <<-> User.orders (orders.user_id -> users.id);
-        rel Item.order <<-> Order.items (items.order_id -> orders.id);
+        rel Order.user <<=> User.orders (orders.user_id -> users.id);
+        rel Item.order <<=> Order.items (items.order_id -> orders.id);
     "#;
 
     pub(super) fn nested_schema() -> ValidatedSchema {

@@ -412,7 +412,7 @@ mod tests {
         stage_relations(
             "root profiles: Profile; root users: User; \
              struct Profile { bio: String, user: &User } struct User { profile: Profile } \
-             rel Profile.user <-> User.profile (profiles.user_id -> users.id);",
+             rel Profile.user <=> User.profile (profiles.user_id -> users.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.relations.len(), 1);
@@ -455,7 +455,7 @@ mod tests {
         stage_relations(
             "root users: User; struct User { orders: List<Order> } \
              struct Order { total: Dec, user: &User } \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 let user = *b.struct_index.get("User").unwrap();
@@ -523,12 +523,12 @@ mod tests {
     }
 
     #[test]
-    fn relations_one_to_many() {
+    fn relations_non_owning_many_to_one() {
         stage_relations(
             "root images: Image; root messages: Message; \
              struct Image { uploaded: Instant, messages: &List<Message> } \
              struct Message { text: String, image: &?Image } \
-             rel Image.messages <->> Message.image (messages.image_id -> images.id);",
+             rel Message.image <<-> Image.messages (messages.image_id -> images.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 let image = *b.struct_index.get("Image").unwrap();
@@ -544,8 +544,8 @@ mod tests {
                     panic!("expected ManyToOne");
                 };
                 assert!(!*owning);
-                assert_eq!(*left_ref, FieldId::new(image, 1));
-                assert_eq!(*right_ref, FieldId::new(message, 1));
+                assert_eq!(*left_ref, FieldId::new(message, 1));
+                assert_eq!(*right_ref, FieldId::new(image, 1));
                 assert_eq!(
                     *fk,
                     b.column_index[&(b.struct_table[message.index()], "image_id")]
@@ -636,7 +636,7 @@ mod tests {
     fn relation_endpoint_undeclared() {
         stage_relations(
             "root users: User; struct User {} struct Order {} \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0013", "SV0013"]);
                 assert!(b.relations.is_empty());
@@ -648,7 +648,7 @@ mod tests {
     fn endpoint_shape_mismatch() {
         stage_relations(
             "root users: User; struct User { orders: Order } struct Order { user: &User } \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0014"]);
                 assert_eq!(b.relations.len(), 1);
@@ -661,7 +661,7 @@ mod tests {
         stage_relations(
             "root users: User; root roles: Role; \
              struct User { orders: List<Role> } struct Order { user: &Role } struct Role {} \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0016", "SV0016"]);
                 assert_eq!(b.relations.len(), 1);
@@ -674,7 +674,7 @@ mod tests {
         stage_relations(
             "root profiles: Profile; root users: User; \
              struct Profile { user: String, bio: String } struct User { profile: Profile } \
-             rel Profile.user <-> User.profile (profiles.user_id -> users.id);",
+             rel Profile.user <=> User.profile (profiles.user_id -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0014"]);
                 assert_eq!(b.relations.len(), 1);
@@ -687,8 +687,8 @@ mod tests {
         stage_relations(
             "root users: User; root orders: Order; \
              struct User { a: List<Order>, b: List<Order> } struct Order { user: &User } \
-             rel Order.user <<-> User.a (orders.user_id -> users.id); \
-             rel Order.user <<-> User.b (orders.user_id2 -> users.id);",
+             rel Order.user <<=> User.a (orders.user_id -> users.id); \
+             rel Order.user <<=> User.b (orders.user_id2 -> users.id);",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0019"]);
                 assert_eq!(b.relations.len(), 1);
@@ -712,7 +712,7 @@ mod tests {
     fn column_mismatch_via_on_owning() {
         stage_relations(
             "root users: User; struct User { orders: List<Order> } struct Order { user: &User } \
-             rel Order.user <<-> User.orders via user_roles[order_id -> orders.id, user_id -> users.id];",
+             rel Order.user <<=> User.orders via user_roles[order_id -> orders.id, user_id -> users.id];",
             |b| {
                 assert_eq!(codes(&b.diags), vec!["SV0017"]);
                 assert!(b.relations.is_empty());

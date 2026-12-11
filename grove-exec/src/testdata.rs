@@ -86,10 +86,10 @@ struct Blob {
   maybe: ?Bytes,
   chunks: List<Bytes>@chunks_ref via blob_chunks[blob_key, chunk],
 }
-rel Profile.user <-> User.profile (profiles.user_id -> users.id);
-rel Order.user <<-> User.orders (orders.user_id -> users.id);
-rel Item.order <<-> Order.items (items.order_id -> orders.oid);
-rel Image.messages <->> Message.image (messages.image_id -> images.id);
+rel Profile.user <=> User.profile (profiles.user_id -> users.id);
+rel Order.user <<=> User.orders (orders.user_id -> users.id);
+rel Item.order <<=> Order.items (items.order_id -> orders.oid);
+rel Message.image <<-> Image.messages (messages.image_id -> images.id);
 rel Role.users <<->> User.roles via user_roles[role_id -> roles.id, user_id -> users.id];
 rel User.manager <<-> User.subordinates (users.manager_id -> users.id);
 "#;

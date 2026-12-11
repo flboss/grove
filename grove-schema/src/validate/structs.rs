@@ -313,7 +313,7 @@ mod tests {
              orders: List<Order>, tags: List<String>@id via user_tags[id, tag_value] } \
              struct Order { total: Dec@order_total, user: &User } \
              rel User.manager <<-> User.subordinates (users.manager_id -> users.id); \
-             rel Order.user <<-> User.orders (orders.user_id -> users.id);",
+             rel Order.user <<=> User.orders (orders.user_id -> users.id);",
             |b| {
                 assert!(b.diags.is_empty());
                 assert_eq!(b.structs.len(), 2);
