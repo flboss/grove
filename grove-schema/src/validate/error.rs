@@ -84,7 +84,7 @@ pub(crate) enum SchemaValidationError {
         actual: String,
         expected: String,
     },
-    ViaOnOwning {
+    ViaOnDirect {
         span: Span,
     },
     SelfOwningRelation {
@@ -331,13 +331,15 @@ impl From<SchemaValidationError> for Diagnostic {
                 span,
                 "wrong reference target",
             ),
-            ViaOnOwning { span } => Diagnostic::error(
+            ViaOnDirect { span } => Diagnostic::error(
                 "SV0017",
-                "`via` mapping on owning relation",
+                "`via` mapping on direct relation",
                 span,
                 "relation type doesn't support `via`",
             )
-            .with_note("an owning or OneToMany relation requires a direct mapping, not `via`"),
+            .with_note(
+                "only a M:N relation uses a `via` join table; other relations use a direct mapping",
+            ),
             SelfOwningRelation { span } => Diagnostic::error(
                 "SV0026",
                 "self-relation cannot be owning",
