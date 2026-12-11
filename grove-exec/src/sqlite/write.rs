@@ -591,8 +591,21 @@ impl SqliteWriteTxn<'_, '_> {
                 message: "link_row_refs requires a non-owning relation".to_string(),
             });
         }
-        let (fk, pk) = match relation {
-            Relation::OneToOne { fk, pk, .. } | Relation::ManyToOne { fk, pk, .. } => (*fk, *pk),
+        let (left_ref, right_ref, fk, pk) = match relation {
+            Relation::OneToOne {
+                left_ref,
+                right_ref,
+                fk,
+                pk,
+                ..
+            }
+            | Relation::ManyToOne {
+                left_ref,
+                right_ref,
+                fk,
+                pk,
+                ..
+            } => (*left_ref, *right_ref, *fk, *pk),
             Relation::ManyToMany { .. } => {
                 return Err(ExecError::Unsupported {
                     message: "many-to-many links are not implemented yet".to_string(),
@@ -612,37 +625,13 @@ impl SqliteWriteTxn<'_, '_> {
                 message: "link target struct mismatch".to_string(),
             });
         }
+        if !*is_list && targets.len() > 1 {
+            return Err(ExecError::Internal {
+                message: "single link field received multiple targets".to_string(),
+            });
+        }
 
-        if *is_list {
-            let owner_pk = self.fetch_row_key(pk, owner, "link owner")?;
-            if mode == LinkMode::Replace {
-                self.clear_foreign_keys(rel, &[owner])?;
-            }
-            if targets.is_empty() {
-                return Ok(());
-            }
-            let table = quote(&self.schema.tables[fk.table_id().index()].name);
-            let fk_column = quote(self.schema.column_name(fk));
-            let sql = format!(
-                "UPDATE {table} AS g$t SET {fk_column} = ? \
-                 FROM {KEYS_TABLE} AS g$k WHERE g$k.value = g$t._rowid_"
-            );
-            self.keys.set(targets.iter().map(|target| target.key.0));
-            let expected = self.keys.len();
-            let txn = self.txn()?;
-            let mut stmt = txn
-                .prepare_cached(&sql)
-                .map_err(|err| SqliteBackend::storage_error("link rows (prepare)", err))?;
-            let changed = stmt
-                .execute([owner_pk])
-                .map_err(|err| SqliteBackend::storage_error("link rows (execute)", err))?;
-            if changed != expected {
-                return Err(ExecError::Integrity {
-                    message: format!("link target row was not found ({changed}/{expected})"),
-                });
-            }
-            Ok(())
-        } else {
+        if field == left_ref {
             let table = quote(&self.schema.tables[fk.table_id().index()].name);
             let fk_column = quote(self.schema.column_name(fk));
             match targets {
@@ -681,14 +670,42 @@ impl SqliteWriteTxn<'_, '_> {
                         });
                     }
                 }
-                _ => {
-                    return Err(ExecError::Internal {
-                        message: "single link field received multiple targets".to_string(),
-                    });
-                }
-            };
-            Ok(())
+                _ => unreachable!("multiple targets rejected above"),
+            }
+        } else if field == right_ref {
+            if mode == LinkMode::Replace {
+                self.clear_foreign_keys(rel, &[owner])?;
+            }
+            if targets.is_empty() {
+                return Ok(());
+            }
+            let owner_pk = self.fetch_row_key(pk, owner, "link owner")?;
+            let table = quote(&self.schema.tables[fk.table_id().index()].name);
+            let fk_column = quote(self.schema.column_name(fk));
+            let sql = format!(
+                "UPDATE {table} AS g$t SET {fk_column} = ? \
+                 FROM {KEYS_TABLE} AS g$k WHERE g$k.value = g$t._rowid_"
+            );
+            self.keys.set(targets.iter().map(|target| target.key.0));
+            let expected = self.keys.len();
+            let txn = self.txn()?;
+            let mut stmt = txn
+                .prepare_cached(&sql)
+                .map_err(|err| SqliteBackend::storage_error("link rows (prepare)", err))?;
+            let changed = stmt
+                .execute([owner_pk])
+                .map_err(|err| SqliteBackend::storage_error("link rows (execute)", err))?;
+            if changed != expected {
+                return Err(ExecError::Integrity {
+                    message: format!("link target row was not found ({changed}/{expected})"),
+                });
+            }
+        } else {
+            return Err(ExecError::Internal {
+                message: "link field is not an endpoint of its relation".to_string(),
+            });
         }
+        Ok(())
     }
 
     /// Recursively delete nested array storage rows

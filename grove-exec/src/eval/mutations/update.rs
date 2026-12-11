@@ -204,6 +204,131 @@ mod tests {
     }
 
     #[test]
+    fn non_owning_one_to_one_bidirectional() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+
+        let result = run(
+            r#"
+            (
+                users.find(id == 1).unwrap().badge?.label,
+                badges.find(id == 10).unwrap().user?.name,
+                badges.find(id == 12).unwrap().user,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![
+                some(str("gold")),
+                some(str("alice")),
+                Val::None,
+            ]))
+        );
+    }
+
+    #[test]
+    fn update_non_owning_one_to_one_from_fk_endpoint() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+
+        let result = run(
+            r#"
+            users.find(id == 1).unwrap().update({
+                badge = some(&badges.find(id == 12).unwrap()),
+            });
+            (
+                users.find(id == 1).unwrap().badge?.id,
+                badges.find(id == 10).unwrap().user,
+                badges.find(id == 12).unwrap().user?.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![some(int(12)), Val::None, some(int(1))]))
+        );
+    }
+
+    #[test]
+    fn update_non_owning_one_to_one_from_key_endpoint() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+
+        let result = run(
+            r#"
+            badges.find(id == 11).unwrap().update({
+                user = some(&users.find(id == 2).unwrap()),
+            });
+            (
+                badges.find(id == 11).unwrap().user?.id,
+                users.find(id == 2).unwrap().badge?.id,
+                users.find(id == 3).unwrap().badge,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![some(int(2)), some(int(11)), Val::None]))
+        );
+    }
+
+    #[test]
+    fn update_non_owning_one_to_one_clear_key_endpoint() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+
+        let result = run(
+            r#"
+            badges.find(id == 11).unwrap().update({ user = none });
+            (
+                users.find(id == 3).unwrap().badge,
+                badges.find(id == 11).unwrap().user,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(result, Some(Val::Tuple(vec![Val::None, Val::None])));
+    }
+
+    #[test]
+    fn self_non_owning_one_to_one_write_from_key_endpoint() {
+        let schema = self_one_to_one_schema();
+        let backend = self_one_to_one_backend(&schema);
+
+        let result = run(
+            r#"
+            users.find(id == 1).unwrap().update({
+                b = some(&users.find(id == 3).unwrap()),
+            });
+            (
+                users.find(id == 1).unwrap().b?.id,
+                users.find(id == 2).unwrap().a,
+                users.find(id == 3).unwrap().a?.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![some(int(3)), Val::None, some(int(1))]))
+        );
+    }
+
+    #[test]
     fn owned_update_nested_non_owning() {
         let schema = nested_link_schema();
         let backend = nested_link_backend(&schema);
