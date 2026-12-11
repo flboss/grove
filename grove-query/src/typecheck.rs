@@ -322,7 +322,7 @@ mod tests {
         struct User {
             name: String,
             active: Bool,
-            manager: &User,
+            manager: &?User,
             subordinates: &List<User>,
             orders: List<Order>,
         }
