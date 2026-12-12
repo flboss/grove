@@ -329,6 +329,86 @@ mod tests {
     }
 
     #[test]
+    fn update_non_owning_one_to_one_fk_relink_conflict_cleared() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+
+        let result = run(
+            r#"
+            users.find(id == 2).unwrap().update({
+                badge = some(&badges.find(id == 10).unwrap()),
+            });
+            (
+                users.find(id == 1).unwrap().badge,
+                users.find(id == 2).unwrap().badge?.id,
+                badges.find(id == 10).unwrap().user?.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![Val::None, some(int(10)), some(int(2))]))
+        );
+    }
+
+    #[test]
+    fn insert_non_owning_one_to_one_fk_relink_conflict_cleared() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+
+        let result = run(
+            r#"
+            users.insert({
+                id = 5,
+                name = "Eve",
+                badge = some(&badges.find(id == 10).unwrap()),
+            });
+            (
+                users.find(id == 1).unwrap().badge,
+                users.find(id == 5).unwrap().badge?.id,
+                badges.find(id == 10).unwrap().user?.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![Val::None, some(int(10)), some(int(5))]))
+        );
+    }
+
+    #[test]
+    fn self_non_owning_one_to_one_fk_relink_conflict_cleared() {
+        let schema = self_one_to_one_schema();
+        let backend = self_one_to_one_backend(&schema);
+
+        let result = run(
+            r#"
+            users.find(id == 3).unwrap().update({
+                a = some(&users.find(id == 1).unwrap()),
+            });
+            (
+                users.find(id == 2).unwrap().a,
+                users.find(id == 3).unwrap().a?.id,
+                users.find(id == 1).unwrap().b?.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![Val::None, some(int(1)), some(int(3))]))
+        );
+    }
+
+    #[test]
     fn owned_update_nested_non_owning() {
         let schema = nested_link_schema();
         let backend = nested_link_backend(&schema);

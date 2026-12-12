@@ -274,6 +274,44 @@ mod tests {
     }
 
     #[test]
+    fn one_to_one_append_from_key_endpoint_conflict_cleared() {
+        let schema = one_to_one_link_schema();
+        let backend = one_to_one_link_backend(&schema);
+        let badge = schema.struct_by_name("Badge").unwrap().0;
+        let user = schema.struct_by_name("User").unwrap().0;
+        let badge_user = schema.struct_field(badge, "user").unwrap().0;
+
+        let mut txn = backend.begin_write().unwrap();
+        txn.link_row_refs(
+            badge_user,
+            Key(1),
+            &[RowOrigin {
+                struct_id: user,
+                key: Key(2),
+            }],
+            LinkMode::Append,
+        )
+        .unwrap();
+        txn.commit().unwrap();
+
+        let result = run(
+            r#"
+            (
+                users.find(id == 1).unwrap().badge,
+                users.find(id == 2).unwrap().badge?.id,
+                badges.find(id == 10).unwrap().user?.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![Val::None, some(int(10)), some(int(2))]))
+        );
+    }
+
+    #[test]
     fn many_to_many_clear_join_table() {
         let schema = many_to_many_schema();
         let backend = many_to_many_backend(&schema);
