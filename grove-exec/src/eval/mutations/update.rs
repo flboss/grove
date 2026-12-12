@@ -150,10 +150,10 @@ mod tests {
 
         let result = run(
             r#"
-                children.insert({ id = 11, name = "child2", parent = none });
-                children[id == 11].update({ parent = some(&parents.first().unwrap()) });
-                children[id == 11].first().unwrap().parent?.id
-                "#,
+            children.insert({ id = 11, name = "child2", parent = none });
+            children[id == 11].update({ parent = some(&parents.first().unwrap()) });
+            children[id == 11].first().unwrap().parent?.id
+            "#,
             &schema,
             &backend,
         );
@@ -161,9 +161,9 @@ mod tests {
 
         let result = run(
             r#"
-                children[id == 11].update({ parent = none });
-                children[id == 11].first().unwrap().parent?.id
-                "#,
+            children[id == 11].update({ parent = none });
+            children[id == 11].first().unwrap().parent?.id
+            "#,
             &schema,
             &backend,
         );
@@ -177,10 +177,10 @@ mod tests {
 
         let result = run(
             r#"
-                children.insert({ id = 11, name = "child2", parent = none });
-                parents.first().unwrap().update({ children = &children });
-                children.map($.parent?.id)
-                "#,
+            children.insert({ id = 11, name = "child2", parent = none });
+            parents.first().unwrap().update({ children = &children });
+            children.map($.parent?.id)
+            "#,
             &schema,
             &backend,
         );
@@ -188,9 +188,9 @@ mod tests {
 
         let result = run(
             r#"
-                parents.first().unwrap().update({ children = [&children.find(id == 11).unwrap()] });
-                (children.len(), children.map($.parent?.id))
-                "#,
+            parents.first().unwrap().update({ children = [&children.find(id == 11).unwrap()] });
+            (children.len(), children.map($.parent?.id))
+            "#,
             &schema,
             &backend,
         );
@@ -415,36 +415,36 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert({
-                    id = 1,
-                    name = "u",
-                    favorite = some(&images[id == 1].first().unwrap()),
-                    orders = [{
-                        id = 10,
-                        total = 1,
-                        image = some(&images[id == 1].first().unwrap()),
-                        tags = &tags,
-                    }],
-                });
-                users.find(id == 1).unwrap().update({
-                    name = "u2",
-                    favorite = some(&images[id == 2].first().unwrap()),
-                    orders = [{
-                        id = 11,
-                        total = 2,
-                        image = some(&images[id == 2].first().unwrap()),
-                        tags = &tags[id == 1],
-                    }],
-                });
-                (
-                    users.find(id == 1).unwrap().name,
-                    users.find(id == 1).unwrap().favorite?.id,
-                    users.find(id == 1).unwrap().orders.id,
-                    users.find(id == 1).unwrap().orders.first().unwrap().image?.id,
-                    users.find(id == 1).unwrap().orders.first().unwrap().tags.id,
-                    images.len(),
-                )
-                "#,
+            users.insert({
+                id = 1,
+                name = "u",
+                favorite = some(&images[id == 1].first().unwrap()),
+                orders = [{
+                    id = 10,
+                    total = 1,
+                    image = some(&images[id == 1].first().unwrap()),
+                    tags = &tags,
+                }],
+            });
+            users.find(id == 1).unwrap().update({
+                name = "u2",
+                favorite = some(&images[id == 2].first().unwrap()),
+                orders = [{
+                    id = 11,
+                    total = 2,
+                    image = some(&images[id == 2].first().unwrap()),
+                    tags = &tags[id == 1],
+                }],
+            });
+            (
+                users.find(id == 1).unwrap().name,
+                users.find(id == 1).unwrap().favorite?.id,
+                users.find(id == 1).unwrap().orders.id,
+                users.find(id == 1).unwrap().orders.first().unwrap().image?.id,
+                users.find(id == 1).unwrap().orders.first().unwrap().tags.id,
+                images.len(),
+            )
+            "#,
             &schema,
             &backend,
         );
@@ -469,24 +469,24 @@ mod tests {
 
         let result = run(
             r#"
-                items.insert({
-                    id = 1,
-                    name = "a",
-                    active = true,
-                    note = some("old"),
-                    pos = (1.0f, 2.0f),
-                    kind = Kind::A,
-                    maybe_kind = some(Kind::B),
-                });
-                items.first().unwrap().update({
-                    name = prev.name.concat("!"),
-                    note = none,
-                    pos = (3.0f, 4.0f),
-                    kind = Kind::B,
-                    maybe_kind = none,
-                });
-                items.first().unwrap() { id, name, active, note, pos, kind, maybe_kind }
-                "#,
+            items.insert({
+                id = 1,
+                name = "a",
+                active = true,
+                note = some("old"),
+                pos = (1.0f, 2.0f),
+                kind = Kind::A,
+                maybe_kind = some(Kind::B),
+            });
+            items.first().unwrap().update({
+                name = prev.name.concat("!"),
+                note = none,
+                pos = (3.0f, 4.0f),
+                kind = Kind::B,
+                maybe_kind = none,
+            });
+            items.first().unwrap() { id, name, active, note, pos, kind, maybe_kind }
+            "#,
             &schema,
             &backend,
         );
@@ -512,15 +512,15 @@ mod tests {
 
         let result = run(
             r#"
-                items.insert([
-                    { id = 1, name = "a", active = true, pos = (0.0f, 0.0f), kind = Kind::A },
-                    { id = 2, name = "b", active = true, pos = (0.0f, 0.0f), kind = Kind::A },
-                ]);
-                items.update({
-                    name = items.first().unwrap().name.concat("x"),
-                });
-                items { name }
-                "#,
+            items.insert([
+                { id = 1, name = "a", active = true, pos = (0.0f, 0.0f), kind = Kind::A },
+                { id = 2, name = "b", active = true, pos = (0.0f, 0.0f), kind = Kind::A },
+            ]);
+            items.update({
+                name = items.first().unwrap().name.concat("x"),
+            });
+            items { name }
+            "#,
             &schema,
             &backend,
         );
@@ -541,9 +541,9 @@ mod tests {
 
         let result = run(
             r#"
-                items.first()?.update({ name = "x" });
-                items.len()
-                "#,
+            items.first()?.update({ name = "x" });
+            items.len()
+            "#,
             &schema,
             &backend,
         );
@@ -558,21 +558,21 @@ mod tests {
 
         let result = run(
             r#"
-                rows.insert({
-                    id = 1,
-                    tags = ["a", "b"],
-                    nums = [1, 2],
-                    matrix = [[1], [2, 3]],
-                    extra = (7, ["x"]),
-                });
-                rows.first().unwrap().update({
-                    tags = ["c"],
-                    nums = [9],
-                    matrix = [[5, 6]],
-                    extra = (8, ["z"]),
-                });
-                rows.first().unwrap() { tags, nums, matrix, extra }
-                "#,
+            rows.insert({
+                id = 1,
+                tags = ["a", "b"],
+                nums = [1, 2],
+                matrix = [[1], [2, 3]],
+                extra = (7, ["x"]),
+            });
+            rows.first().unwrap().update({
+                tags = ["c"],
+                nums = [9],
+                matrix = [[5, 6]],
+                extra = (8, ["z"]),
+            });
+            rows.first().unwrap() { tags, nums, matrix, extra }
+            "#,
             &schema,
             &backend,
         );
@@ -595,24 +595,24 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert({
-                    id = 1,
-                    name = "A",
-                    orders = [
-                        { id = 10, total = 1 },
-                        { id = 11, total = 2 },
-                    ],
-                    profile = some({ bio = "old" }),
-                });
-                users.first().unwrap().update({
-                    orders = [{ id = 20, total = 3 }],
-                    profile = some({ bio = "new" }),
-                });
-                users.first().unwrap() {
-                    orders = orders { id, total },
-                    bio = profile?.bio,
-                }
-                "#,
+            users.insert({
+                id = 1,
+                name = "A",
+                orders = [
+                    { id = 10, total = 1 },
+                    { id = 11, total = 2 },
+                ],
+                profile = some({ bio = "old" }),
+            });
+            users.first().unwrap().update({
+                orders = [{ id = 20, total = 3 }],
+                profile = some({ bio = "new" }),
+            });
+            users.first().unwrap() {
+                orders = orders { id, total },
+                bio = profile?.bio,
+            }
+            "#,
             &schema,
             &backend,
         );
@@ -636,15 +636,15 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert({
-                    id = 1,
-                    name = "A",
-                    orders = [],
-                    profile = some({ bio = "old" }),
-                });
-                users.first().unwrap().update({ profile = none });
-                users.first().unwrap().profile
-                "#,
+            users.insert({
+                id = 1,
+                name = "A",
+                orders = [],
+                profile = some({ bio = "old" }),
+            });
+            users.first().unwrap().update({ profile = none });
+            users.first().unwrap().profile
+            "#,
             &schema,
             &backend,
         );
@@ -659,41 +659,41 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert([{
-                    id = 1,
-                    name = "A",
-                    orders = [{
-                        id = 10,
-                        total = 1,
-                        items = [{ id = 100 }],
-                    }],
+            users.insert([{
+                id = 1,
+                name = "A",
+                orders = [{
+                    id = 10,
+                    total = 1,
+                    items = [{ id = 100 }],
+                }],
+            },
+            {
+                id = 2,
+                name = "B",
+                orders = [{
+                    id = 30,
+                    total = 3,
+                    items = [{ id = 300 }],
+                }],
+            }]);
+            users.first().unwrap().orders.first().unwrap().update({
+                items = [{ id = 200 }, { id = 201 }],
+            });
+            users.find(name=="B").unwrap().update({
+                orders = [{
+                    id = 40,
+                    total = 4,
+                    items = [],
                 },
                 {
-                    id = 2,
-                    name = "B",
-                    orders = [{
-                        id = 30,
-                        total = 3,
-                        items = [{ id = 300 }],
-                    }],
-                }]);
-                users.first().unwrap().orders.first().unwrap().update({
-                    items = [{ id = 200 }, { id = 201 }],
-                });
-                users.find(name=="B").unwrap().update({
-                    orders = [{
-                        id = 40,
-                        total = 4,
-                        items = [],
-                    },
-                    {
-                        id = 30,
-                        total = 5,
-                        items = [{ id = 301 }, { id = 302 }],
-                    }],
-                });
-                [users.find(id==1), users.find(id==2)].transpose().unwrap() { orders = orders { id, total, items = items { id } } }
-                "#,
+                    id = 30,
+                    total = 5,
+                    items = [{ id = 301 }, { id = 302 }],
+                }],
+            });
+            [users.find(id==1), users.find(id==2)].transpose().unwrap() { orders = orders { id, total, items = items { id } } }
+            "#,
             &schema,
             &backend,
         );
@@ -747,11 +747,11 @@ mod tests {
 
         let result = run(
             r#"
-                items.update({ name = "x" });
-                items.insert({ id = 1, name = "a", active = true, pos = (0.0f, 0.0f), kind = Kind::A });
-                items.extend(items).update({ name = prev.name.concat("!") });
-                items { name }
-                "#,
+            items.update({ name = "x" });
+            items.insert({ id = 1, name = "a", active = true, pos = (0.0f, 0.0f), kind = Kind::A });
+            items.extend(items).update({ name = prev.name.concat("!") });
+            items { name }
+            "#,
             &schema,
             &backend,
         );
