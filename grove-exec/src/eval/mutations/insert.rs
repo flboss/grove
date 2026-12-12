@@ -70,7 +70,7 @@ fn resolve_insert_target(
     ctx: &mut EvalCtx<'_>,
 ) -> Result<Option<InsertTarget>, ExecError> {
     let Some(origin) = base.provenance.collection else {
-        return Err(ExecError::Unsupported {
+        return Err(ExecError::Internal {
             message: "insert target has no collection origin".to_string(),
         });
     };
