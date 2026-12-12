@@ -7,13 +7,13 @@ use super::Builder;
 impl<'s> Builder<'s> {
     pub(super) fn stage_relations(&mut self) {
         for rel in &self.schema.relations {
-            let Some(&child) = self.struct_index.get(rel.child.struct_name.as_str()) else {
+            let Some(&left) = self.struct_index.get(rel.left.struct_name.as_str()) else {
                 continue;
             };
-            let Some(&parent) = self.struct_index.get(rel.parent.struct_name.as_str()) else {
+            let Some(&right) = self.struct_index.get(rel.right.struct_name.as_str()) else {
                 continue;
             };
-            let is_self = child == parent;
+            let is_self = left == right;
             let kind = rel.kind.value;
             if is_self
                 && matches!(
@@ -28,23 +28,20 @@ impl<'s> Builder<'s> {
                 continue;
             }
 
-            let child_fid = self
+            let left_fid = self
                 .field_index
-                .get(&(
-                    rel.child.struct_name.as_str(),
-                    rel.child.field_name.as_str(),
-                ))
+                .get(&(rel.left.struct_name.as_str(), rel.left.field_name.as_str()))
                 .copied();
-            let parent_fid = self
+            let right_fid = self
                 .field_index
                 .get(&(
-                    rel.parent.struct_name.as_str(),
-                    rel.parent.field_name.as_str(),
+                    rel.right.struct_name.as_str(),
+                    rel.right.field_name.as_str(),
                 ))
                 .copied();
 
-            let (Some(child_fid), Some(parent_fid)) = (child_fid, parent_fid) else {
-                for (fid, endpoint) in [(child_fid, &rel.child), (parent_fid, &rel.parent)] {
+            let (Some(left_fid), Some(right_fid)) = (left_fid, right_fid) else {
+                for (fid, endpoint) in [(left_fid, &rel.left), (right_fid, &rel.right)] {
                     if fid.is_none() {
                         self.emit_error(SchemaValidationError::RelationEndpointMissing {
                             span: endpoint.field_name.span,
@@ -56,37 +53,37 @@ impl<'s> Builder<'s> {
                 continue;
             };
 
-            if child_fid == parent_fid {
+            if left_fid == right_fid {
                 self.emit_error(SchemaValidationError::DuplicateEndpoint {
-                    span: rel.child.field_name.span,
-                    struct_name: rel.child.struct_name.value.clone(),
-                    field: rel.child.field_name.value.clone(),
+                    span: rel.left.field_name.span,
+                    struct_name: rel.left.struct_name.value.clone(),
+                    field: rel.left.field_name.value.clone(),
                 });
                 continue;
             }
-            if self.field_is_relation_endpoint(child_fid) {
+            if self.field_is_relation_endpoint(left_fid) {
                 self.emit_error(SchemaValidationError::DuplicateEndpoint {
-                    span: rel.child.field_name.span,
-                    struct_name: rel.child.struct_name.value.clone(),
-                    field: rel.child.field_name.value.clone(),
+                    span: rel.left.field_name.span,
+                    struct_name: rel.left.struct_name.value.clone(),
+                    field: rel.left.field_name.value.clone(),
                 });
                 continue;
             }
-            if self.field_is_relation_endpoint(parent_fid) {
+            if self.field_is_relation_endpoint(right_fid) {
                 self.emit_error(SchemaValidationError::DuplicateEndpoint {
-                    span: rel.parent.field_name.span,
-                    struct_name: rel.parent.struct_name.value.clone(),
-                    field: rel.parent.field_name.value.clone(),
+                    span: rel.right.field_name.span,
+                    struct_name: rel.right.struct_name.value.clone(),
+                    field: rel.right.field_name.value.clone(),
                 });
                 continue;
             }
 
-            let child_field =
-                self.structs[child_fid.struct_id().index()].fields[child_fid.local()].clone();
-            let parent_field =
-                self.structs[parent_fid.struct_id().index()].fields[parent_fid.local()].clone();
+            let left_field =
+                self.structs[left_fid.struct_id().index()].fields[left_fid.local()].clone();
+            let right_field =
+                self.structs[right_fid.struct_id().index()].fields[right_fid.local()].clone();
 
-            let child_shape = match &child_field {
+            let left_shape = match &left_field {
                 Field::Ref {
                     owning,
                     is_list,
@@ -99,14 +96,14 @@ impl<'s> Builder<'s> {
                 }),
                 _ => {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
-                        span: rel.child.field_name.span,
-                        struct_name: rel.child.struct_name.value.clone(),
-                        field: rel.child.field_name.value.clone(),
+                        span: rel.left.field_name.span,
+                        struct_name: rel.left.struct_name.value.clone(),
+                        field: rel.left.field_name.value.clone(),
                     });
                     None
                 }
             };
-            let parent_shape = match &parent_field {
+            let right_shape = match &right_field {
                 Field::Ref {
                     owning,
                     is_list,
@@ -119,64 +116,64 @@ impl<'s> Builder<'s> {
                 }),
                 _ => {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
-                        span: rel.parent.field_name.span,
-                        struct_name: rel.parent.struct_name.value.clone(),
-                        field: rel.parent.field_name.value.clone(),
+                        span: rel.right.field_name.span,
+                        struct_name: rel.right.struct_name.value.clone(),
+                        field: rel.right.field_name.value.clone(),
                     });
                     None
                 }
             };
 
-            if let (Some(child_shape), Some(parent_shape)) = (child_shape, parent_shape) {
-                let (expect_child, expect_parent) = expected_endpoint_shapes(kind);
-                if !expect_child.accepts(child_shape) {
+            if let (Some(left_shape), Some(right_shape)) = (left_shape, right_shape) {
+                let (expect_left, expect_right) = expected_endpoint_shapes(kind);
+                if !expect_left.accepts(left_shape) {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
-                        span: rel.child.field_name.span,
-                        struct_name: rel.child.struct_name.value.clone(),
-                        field: rel.child.field_name.value.clone(),
+                        span: rel.left.field_name.span,
+                        struct_name: rel.left.struct_name.value.clone(),
+                        field: rel.left.field_name.value.clone(),
                     });
                 }
-                if !expect_parent.accepts(parent_shape) {
+                if !expect_right.accepts(right_shape) {
                     self.emit_error(SchemaValidationError::EndpointShapeMismatch {
-                        span: rel.parent.field_name.span,
-                        struct_name: rel.parent.struct_name.value.clone(),
-                        field: rel.parent.field_name.value.clone(),
+                        span: rel.right.field_name.span,
+                        struct_name: rel.right.struct_name.value.clone(),
+                        field: rel.right.field_name.value.clone(),
                     });
                 }
             }
 
             if let (
                 Field::Ref {
-                    target: child_target,
+                    target: left_target,
                     ..
                 },
                 Field::Ref {
-                    target: parent_target,
+                    target: right_target,
                     ..
                 },
-            ) = (&child_field, &parent_field)
+            ) = (&left_field, &right_field)
             {
-                if *child_target != parent {
+                if *left_target != right {
                     self.emit_error(SchemaValidationError::EndpointTargetMismatch {
-                        span: rel.child.field_name.span,
-                        struct_name: rel.child.struct_name.value.clone(),
-                        field: rel.child.field_name.value.clone(),
-                        actual: self.structs[child_target.index()].name.clone(),
-                        expected: self.structs[parent.index()].name.clone(),
+                        span: rel.left.field_name.span,
+                        struct_name: rel.left.struct_name.value.clone(),
+                        field: rel.left.field_name.value.clone(),
+                        actual: self.structs[left_target.index()].name.clone(),
+                        expected: self.structs[right.index()].name.clone(),
                     });
                 }
-                if *parent_target != child {
+                if *right_target != left {
                     self.emit_error(SchemaValidationError::EndpointTargetMismatch {
-                        span: rel.parent.field_name.span,
-                        struct_name: rel.parent.struct_name.value.clone(),
-                        field: rel.parent.field_name.value.clone(),
-                        actual: self.structs[parent_target.index()].name.clone(),
-                        expected: self.structs[child.index()].name.clone(),
+                        span: rel.right.field_name.span,
+                        struct_name: rel.right.struct_name.value.clone(),
+                        field: rel.right.field_name.value.clone(),
+                        actual: self.structs[right_target.index()].name.clone(),
+                        expected: self.structs[left.index()].name.clone(),
                     });
                 }
             }
 
-            let columns = match self.resolve_relation_columns(rel, child, parent) {
+            let columns = match self.resolve_relation_columns(rel, left, right) {
                 Ok(columns) => columns,
                 Err(err) => {
                     self.emit_error(err);
@@ -191,8 +188,8 @@ impl<'s> Builder<'s> {
                     };
                     Relation::OneToOne {
                         owning,
-                        left_ref: child_fid,
-                        right_ref: parent_fid,
+                        left_ref: left_fid,
+                        right_ref: right_fid,
                         fk,
                         pk,
                     }
@@ -203,8 +200,8 @@ impl<'s> Builder<'s> {
                     };
                     Relation::ManyToOne {
                         owning,
-                        left_ref: child_fid,
-                        right_ref: parent_fid,
+                        left_ref: left_fid,
+                        right_ref: right_fid,
                         fk,
                         pk,
                     }
@@ -221,8 +218,8 @@ impl<'s> Builder<'s> {
                         unreachable!("ManyToMany uses a join-table mapping")
                     };
                     Relation::ManyToMany {
-                        left_ref: child_fid,
-                        right_ref: parent_fid,
+                        left_ref: left_fid,
+                        right_ref: right_fid,
                         join_table,
                         left_col,
                         left_pk,
@@ -245,35 +242,35 @@ impl<'s> Builder<'s> {
     fn resolve_relation_columns(
         &self,
         rel: &'s crate::ast::Relation,
-        child: StructId,
-        parent: StructId,
+        left: StructId,
+        right: StructId,
     ) -> Result<RelationColumns, SchemaValidationError> {
-        let child_tid = self.struct_table[child.index()];
-        let parent_tid = self.struct_table[parent.index()];
+        let left_tid = self.struct_table[left.index()];
+        let right_tid = self.struct_table[right.index()];
         let is_many_to_many = matches!(rel.kind.value, RelationKind::ManyToMany);
         match &rel.fk {
-            FkMapping::Direct { child, parent } => {
+            FkMapping::Direct { fk, pk } => {
                 if is_many_to_many {
                     return Err(SchemaValidationError::DirectOnManyToMany {
                         span: rel.kind.span,
                     });
                 }
-                let fk_tid = child_tid;
-                let pk_tid = parent_tid;
                 let fk = self
                     .column_index
-                    .get(&(fk_tid, child.col.as_str()))
+                    .get(&(left_tid, fk.col.as_str()))
                     .copied()
                     .expect("relation FK column claimed in physical stage");
                 let pk = self
                     .column_index
-                    .get(&(pk_tid, parent.col.as_str()))
+                    .get(&(right_tid, pk.col.as_str()))
                     .copied()
                     .expect("relation PK column claimed in physical stage");
                 Ok(RelationColumns::Direct { fk, pk })
             }
             FkMapping::Indirect {
-                join_table, a, b, ..
+                join_table,
+                left,
+                right,
             } => {
                 if !is_many_to_many {
                     return Err(SchemaValidationError::ViaOnDirect {
@@ -283,22 +280,22 @@ impl<'s> Builder<'s> {
                 let j_tid = self.table_index[join_table.as_str()];
                 let left_col = self
                     .column_index
-                    .get(&(j_tid, a.join_col.as_str()))
+                    .get(&(j_tid, left.join_col.as_str()))
                     .copied()
                     .expect("join column claimed in stage II");
                 let left_pk = self
                     .column_index
-                    .get(&(child_tid, a.target.col.as_str()))
+                    .get(&(left_tid, left.target.col.as_str()))
                     .copied()
                     .expect("join target column claimed in stage II");
                 let right_col = self
                     .column_index
-                    .get(&(j_tid, b.join_col.as_str()))
+                    .get(&(j_tid, right.join_col.as_str()))
                     .copied()
                     .expect("join column claimed in stage II");
                 let right_pk = self
                     .column_index
-                    .get(&(parent_tid, b.target.col.as_str()))
+                    .get(&(right_tid, right.target.col.as_str()))
                     .copied()
                     .expect("join target column claimed in stage II");
                 Ok(RelationColumns::Indirect {

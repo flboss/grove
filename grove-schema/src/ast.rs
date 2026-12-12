@@ -142,9 +142,9 @@ pub struct ListStorage {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Relation {
-    pub child: RelationEndpoint,
+    pub left: RelationEndpoint,
     pub kind: Spanned<RelationKind>,
-    pub parent: RelationEndpoint,
+    pub right: RelationEndpoint,
     pub fk: FkMapping,
 }
 
@@ -176,12 +176,12 @@ pub struct JoinColumn {
 #[derive(Debug, Clone, PartialEq)]
 pub enum FkMapping {
     Direct {
-        child: ColumnRef,
-        parent: ColumnRef,
+        fk: ColumnRef,
+        pk: ColumnRef,
     },
     Indirect {
         join_table: Spanned<String>,
-        a: JoinColumn,
-        b: JoinColumn,
+        left: JoinColumn,
+        right: JoinColumn,
     },
 }
