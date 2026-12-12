@@ -169,25 +169,25 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert([
-                    {
-                        id = 1,
-                        name = "A",
-                        orders = [{
-                            id = 10,
-                            total = 1,
-                            items = [{ id = 100 }, { id = 101 }],
-                        }],
-                    },
-                    {
-                        id = 2,
-                        name = "B",
-                        orders = [{ id = 20, total = 2, items = [] }],
-                    },
-                ]);
-                users[id == 1].delete();
-                users.len()
-                "#,
+            users.insert([
+                {
+                    id = 1,
+                    name = "A",
+                    orders = [{
+                        id = 10,
+                        total = 1,
+                        items = [{ id = 100 }, { id = 101 }],
+                    }],
+                },
+                {
+                    id = 2,
+                    name = "B",
+                    orders = [{ id = 20, total = 2, items = [] }],
+                },
+            ]);
+            users[id == 1].delete();
+            users.len()
+            "#,
             &schema,
             &backend,
         );
@@ -222,9 +222,9 @@ mod tests {
 
         let result = run(
             r#"
-                parents.first().unwrap().delete();
-                children.first().unwrap() { id, parent }
-                "#,
+            parents.first().unwrap().delete();
+            children.first().unwrap() { id, parent }
+            "#,
             &schema,
             &backend,
         );
@@ -259,9 +259,9 @@ mod tests {
 
         let result = run(
             r#"
-                users.first().unwrap().delete();
-                users.first().unwrap() { id, manager }
-                "#,
+            users.first().unwrap().delete();
+            users.first().unwrap() { id, manager }
+            "#,
             &schema,
             &backend,
         );
@@ -279,27 +279,27 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert({
-                    id = 1,
-                    name = "u",
-                    favorite = some(&images[id == 1].first().unwrap()),
-                    orders = [{
-                        id = 10,
-                        total = 1,
-                        image = some(&images[id == 1].first().unwrap()),
-                        tags = &tags,
-                    }],
-                });
-                images[id == 1].first().unwrap().delete();
-                tags[id == 1].first().unwrap().delete();
-                (
-                    users.find(id == 1).unwrap().favorite?.id,
-                    users.find(id == 1).unwrap().orders.first().unwrap().image?.id,
-                    users.find(id == 1).unwrap().orders.first().unwrap().tags.id,
-                    users.len(),
-                    images.len(),
-                )
-                "#,
+            users.insert({
+                id = 1,
+                name = "u",
+                favorite = some(&images[id == 1].first().unwrap()),
+                orders = [{
+                    id = 10,
+                    total = 1,
+                    image = some(&images[id == 1].first().unwrap()),
+                    tags = &tags,
+                }],
+            });
+            images[id == 1].first().unwrap().delete();
+            tags[id == 1].first().unwrap().delete();
+            (
+                users.find(id == 1).unwrap().favorite?.id,
+                users.find(id == 1).unwrap().orders.first().unwrap().image?.id,
+                users.find(id == 1).unwrap().orders.first().unwrap().tags.id,
+                users.len(),
+                images.len(),
+            )
+            "#,
             &schema,
             &backend,
         );
@@ -322,9 +322,9 @@ mod tests {
 
         let result = run(
             r#"
-                users.first().unwrap().delete();
-                roles.map($.users.len())
-                "#,
+            users.first().unwrap().delete();
+            roles.map($.users.len())
+            "#,
             &schema,
             &backend,
         );
@@ -339,9 +339,9 @@ mod tests {
 
         let result = run(
             r#"
-                roles.first().unwrap().delete();
-                users.map($.roles.len())
-                "#,
+            roles.first().unwrap().delete();
+            users.map($.roles.len())
+            "#,
             &schema,
             &backend,
         );

@@ -1142,13 +1142,13 @@ mod tests {
         grove_schema::validate(
             grove_schema::parse_schema(
                 r#"
-                    root items: Item;
-                    struct Item {
-                        id: Int,
-                        name: String,
-                        maybe: ?Int,
-                    }
-                    "#,
+                root items: Item;
+                struct Item {
+                    id: Int,
+                    name: String,
+                    maybe: ?Int,
+                }
+                "#,
             )
             .0
             .expect("invalid write schema"),

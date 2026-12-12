@@ -541,9 +541,9 @@ mod tests {
     fn batch_insert() {
         let (file, _diags) = crate::parse_query(
             r#"users.insert([
-                    { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
-                    { name = "Bob", age = 25, score = 2.0f, balance = 2.0, active = false, created = @today },
-                ]);"#,
+                { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
+                { name = "Bob", age = 25, score = 2.0f, balance = 2.0, active = false, created = @today },
+            ]);"#,
         );
         let (_typed, diags) = typecheck(file.unwrap(), &test_schema());
         assert!(diags.is_empty(), "expected no errors, got {diags:?}");
@@ -553,9 +553,9 @@ mod tests {
     fn batch_insert_element_missing_required() {
         let (file, _diags) = crate::parse_query(
             r#"users.insert([
-                    { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
-                    { name = "Bob", score = 2.0f, balance = 0.0, active = true, created = @now },
-                ]);"#,
+                { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
+                { name = "Bob", score = 2.0f, balance = 0.0, active = true, created = @now },
+            ]);"#,
         );
         let (_typed, diags) = typecheck(file.unwrap(), &test_schema());
         assert!(!diags.is_empty());
@@ -565,9 +565,9 @@ mod tests {
     fn batch_insert_element_mismatched_type() {
         let (file, _diags) = crate::parse_query(
             r#"users.insert([
-                    { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
-                    { name = 42, age = 25, score = 2.0f, balance = 0.0, active = true, created = @now },
-                ]);"#,
+                { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
+                { name = 42, age = 25, score = 2.0f, balance = 0.0, active = true, created = @now },
+            ]);"#,
         );
         let (_typed, diags) = typecheck(file.unwrap(), &test_schema());
         assert!(!diags.is_empty());
@@ -577,9 +577,9 @@ mod tests {
     fn batch_insert_element_unknown_field() {
         let (file, _diags) = crate::parse_query(
             r#"users.insert([
-                    { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
-                    { name = "Bob", age = 25, score = 2.0f, balance = 0.0, active = true, created = @now, foo = 1 },
-                ]);"#,
+                { name = "Alice", age = 30, score = 1.0f, balance = 0.0, active = true, created = @now },
+                { name = "Bob", age = 25, score = 2.0f, balance = 0.0, active = true, created = @now, foo = 1 },
+            ]);"#,
         );
         let (_typed, diags) = typecheck(file.unwrap(), &test_schema());
         assert!(!diags.is_empty());

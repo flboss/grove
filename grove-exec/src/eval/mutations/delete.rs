@@ -68,14 +68,14 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert({
-                    id = 1,
-                    name = "A",
-                    orders = [{ id = 10, total = 1, items = [] }],
-                });
-                users.find(name == "A").unwrap().delete();
-                users.len()
-                "#,
+            users.insert({
+                id = 1,
+                name = "A",
+                orders = [{ id = 10, total = 1, items = [] }],
+            });
+            users.find(name == "A").unwrap().delete();
+            users.len()
+            "#,
             &schema,
             &backend,
         );
@@ -103,14 +103,14 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert({
-                    id = 1,
-                    name = "A",
-                    orders = [{ id = 10, total = 1, items = [{ id = 100 }] }],
-                });
-                users.extend(users).delete();
-                users.len()
-                "#,
+            users.insert({
+                id = 1,
+                name = "A",
+                orders = [{ id = 10, total = 1, items = [{ id = 100 }] }],
+            });
+            users.extend(users).delete();
+            users.len()
+            "#,
             &schema,
             &backend,
         );
@@ -131,9 +131,9 @@ mod tests {
 
         let result = run(
             r#"
-                users.first()?.delete();
-                users.len()
-                "#,
+            users.first()?.delete();
+            users.len()
+            "#,
             &schema,
             &backend,
         );

@@ -111,13 +111,13 @@ mod tests {
 
         let result = run(
             r#"
-                users.insert({ id = 3, name = "third", manager = none });
-                users[id == 1].update({ subordinates = &users[id == 2] });
-                (
-                    users.find(id == 1).unwrap().subordinates.len(),
-                    users.find(id == 3).unwrap().manager?.id
-                )
-                "#,
+            users.insert({ id = 3, name = "third", manager = none });
+            users[id == 1].update({ subordinates = &users[id == 2] });
+            (
+                users.find(id == 1).unwrap().subordinates.len(),
+                users.find(id == 3).unwrap().manager?.id
+            )
+            "#,
             &schema,
             &backend,
         );
@@ -125,12 +125,12 @@ mod tests {
 
         let result = run(
             r#"
-                users.find(id == 1).unwrap().subordinates.insert(&users[id == 3]);
-                (
-                    users[id == 1].first().unwrap().subordinates.len(),
-                    users[id == 3].first().unwrap().manager?.id
-                )
-                "#,
+            users.find(id == 1).unwrap().subordinates.insert(&users[id == 3]);
+            (
+                users[id == 1].first().unwrap().subordinates.len(),
+                users[id == 3].first().unwrap().manager?.id
+            )
+            "#,
             &schema,
             &backend,
         );
@@ -138,9 +138,9 @@ mod tests {
 
         let result = run(
             r#"
-                users.find(id == 3)?.update({ manager = some(&users.find(id == 1).unwrap()) });
-                users.find(id == 3)?.manager??.id
-                "#,
+            users.find(id == 3)?.update({ manager = some(&users.find(id == 1).unwrap()) });
+            users.find(id == 3)?.manager??.id
+            "#,
             &schema,
             &backend,
         );
@@ -148,9 +148,9 @@ mod tests {
 
         let result = run(
             r#"
-                users[id == 3].update({ manager = none });
-                users.find(id == 3).unwrap().manager?.id
-                "#,
+            users[id == 3].update({ manager = none });
+            users.find(id == 3).unwrap().manager?.id
+            "#,
             &schema,
             &backend,
         );
@@ -213,15 +213,15 @@ mod tests {
 
         let result = run(
             r#"
-                users.find(id == 2).unwrap().roles.insert(&roles[id == 2]);
-                users.find(id == 2).unwrap().roles.insert(&roles[id == 2]);
-                roles.find(id == 1).unwrap().users.insert(&users[id == 2]);
-                (
-                    users.find(id == 2).unwrap().roles.len(),
-                    roles.find(id == 1).unwrap().users.len(),
-                    roles.len()
-                )
-                "#,
+            users.find(id == 2).unwrap().roles.insert(&roles[id == 2]);
+            users.find(id == 2).unwrap().roles.insert(&roles[id == 2]);
+            roles.find(id == 1).unwrap().users.insert(&users[id == 2]);
+            (
+                users.find(id == 2).unwrap().roles.len(),
+                roles.find(id == 1).unwrap().users.len(),
+                roles.len()
+            )
+            "#,
             &schema,
             &backend,
         );
@@ -235,12 +235,12 @@ mod tests {
 
         let result = run(
             r#"
-                users.find(id == 1)?.update({ roles = &roles[id == 2] });
-                (
-                    users.find(id == 1).unwrap().roles.id,
-                    roles.len()
-                )
-                "#,
+            users.find(id == 1)?.update({ roles = &roles[id == 2] });
+            (
+                users.find(id == 1).unwrap().roles.id,
+                roles.len()
+            )
+            "#,
             &schema,
             &backend,
         );
@@ -251,14 +251,14 @@ mod tests {
 
         let result = run(
             r#"
-                roles.find(id == 2)?.update({ users = &users[id == 2] });
-                (
-                    roles.find(id == 2).unwrap().users.id,
-                    users.find(id == 1).unwrap().roles.len(),
-                    users.find(id == 2).unwrap().roles.id,
-                    users.len(),
-                )
-                "#,
+            roles.find(id == 2)?.update({ users = &users[id == 2] });
+            (
+                roles.find(id == 2).unwrap().users.id,
+                users.find(id == 1).unwrap().roles.len(),
+                users.find(id == 2).unwrap().roles.id,
+                users.len(),
+            )
+            "#,
             &schema,
             &backend,
         );
@@ -318,13 +318,13 @@ mod tests {
 
         let result = run(
             r#"
-                users.find(id == 1)?.update({ roles = [] });
-                (
-                    users.find(id == 1).unwrap().roles.len(),
-                    roles.len(),
-                    users.len(),
-                )
-                "#,
+            users.find(id == 1)?.update({ roles = [] });
+            (
+                users.find(id == 1).unwrap().roles.len(),
+                roles.len(),
+                users.len(),
+            )
+            "#,
             &schema,
             &backend,
         );
