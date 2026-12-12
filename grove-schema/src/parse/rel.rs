@@ -7,9 +7,9 @@ use super::{PResult, Parser};
 
 impl<'src> Parser<'src> {
     pub(super) fn parse_rel(&mut self) -> PResult<Relation> {
-        let child = self.parse_endpoint()?;
+        let left = self.parse_endpoint()?;
         let kind = self.parse_kind()?;
-        let parent = self.parse_endpoint()?;
+        let right = self.parse_endpoint()?;
 
         let fk = if self.peek().value == TokenKind::Via {
             self.advance();
@@ -23,9 +23,9 @@ impl<'src> Parser<'src> {
         })?;
 
         Ok(Relation {
-            child,
+            left,
             kind,
-            parent,
+            right,
             fk,
         })
     }
@@ -66,7 +66,7 @@ impl<'src> Parser<'src> {
             SchemaSyntaxError::ExpectedRelLParen { span }
         })?;
 
-        let child = self.parse_column_ref(
+        let fk = self.parse_column_ref(
             |span| SchemaSyntaxError::ExpectedRelLinkTable { span },
             |span| SchemaSyntaxError::ExpectedRelLinkDot { span },
             |span| SchemaSyntaxError::ExpectedRelLinkColumn { span },
@@ -76,7 +76,7 @@ impl<'src> Parser<'src> {
             SchemaSyntaxError::ExpectedRelLinkArrow { span }
         })?;
 
-        let parent = self.parse_column_ref(
+        let pk = self.parse_column_ref(
             |span| SchemaSyntaxError::ExpectedRelPKTable { span },
             |span| SchemaSyntaxError::ExpectedRelPKDot { span },
             |span| SchemaSyntaxError::ExpectedRelPKColumn { span },
@@ -86,7 +86,7 @@ impl<'src> Parser<'src> {
             SchemaSyntaxError::ExpectedRelRParen { span }
         })?;
 
-        Ok(FkMapping::Direct { child, parent })
+        Ok(FkMapping::Direct { fk, pk })
     }
 
     fn parse_fk_indirect(&mut self) -> PResult<FkMapping> {
@@ -97,19 +97,23 @@ impl<'src> Parser<'src> {
             SchemaSyntaxError::ExpectedRelViaLBracket { span }
         })?;
 
-        let a = self.parse_join_table_column()?;
+        let left = self.parse_join_table_column()?;
 
         self.expect_or_sync(TokenKind::Comma, |span| {
             SchemaSyntaxError::ExpectedRelViaCommaOrRBracket { span }
         })?;
 
-        let b = self.parse_join_table_column()?;
+        let right = self.parse_join_table_column()?;
 
         self.expect_or_sync(TokenKind::RBracket, |span| {
             SchemaSyntaxError::ExpectedRelViaCommaOrRBracket { span }
         })?;
 
-        Ok(FkMapping::Indirect { join_table, a, b })
+        Ok(FkMapping::Indirect {
+            join_table,
+            left,
+            right,
+        })
     }
 
     fn parse_join_table_column(&mut self) -> PResult<JoinColumn> {
@@ -154,17 +158,17 @@ mod tests {
             parse_schema("rel Profile.user <=> User.profile (profiles.user_id -> users.id);");
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
-        assert_eq!(rel.child.struct_name.value, "Profile");
-        assert_eq!(rel.child.field_name.value, "user");
+        assert_eq!(rel.left.struct_name.value, "Profile");
+        assert_eq!(rel.left.field_name.value, "user");
         assert_eq!(rel.kind.value, RelationKind::OneToOne { owning: true });
-        assert_eq!(rel.parent.struct_name.value, "User");
-        assert_eq!(rel.parent.field_name.value, "profile");
+        assert_eq!(rel.right.struct_name.value, "User");
+        assert_eq!(rel.right.field_name.value, "profile");
         match &rel.fk {
-            FkMapping::Direct { child, parent } => {
-                assert_eq!(child.table.value, "profiles");
-                assert_eq!(child.col.value, "user_id");
-                assert_eq!(parent.table.value, "users");
-                assert_eq!(parent.col.value, "id");
+            FkMapping::Direct { fk, pk } => {
+                assert_eq!(fk.table.value, "profiles");
+                assert_eq!(fk.col.value, "user_id");
+                assert_eq!(pk.table.value, "users");
+                assert_eq!(pk.col.value, "id");
             }
             _ => panic!("expected Direct FK mapping"),
         }
@@ -176,14 +180,14 @@ mod tests {
             parse_schema("rel Order.user <<=> User.orders (orders.user_id -> users.id);");
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
-        assert_eq!(rel.child.struct_name.value, "Order");
+        assert_eq!(rel.left.struct_name.value, "Order");
         assert_eq!(rel.kind.value, RelationKind::ManyToOne { owning: true });
-        assert_eq!(rel.parent.struct_name.value, "User");
+        assert_eq!(rel.right.struct_name.value, "User");
         match &rel.fk {
-            FkMapping::Direct { child, parent } => {
-                assert_eq!(child.table.value, "orders");
-                assert_eq!(child.col.value, "user_id");
-                assert_eq!(parent.col.value, "id");
+            FkMapping::Direct { fk, pk } => {
+                assert_eq!(fk.table.value, "orders");
+                assert_eq!(fk.col.value, "user_id");
+                assert_eq!(pk.col.value, "id");
             }
             _ => panic!("expected Direct FK mapping"),
         }
@@ -196,18 +200,22 @@ mod tests {
         );
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
-        assert_eq!(rel.child.struct_name.value, "Role");
+        assert_eq!(rel.left.struct_name.value, "Role");
         assert_eq!(rel.kind.value, RelationKind::ManyToMany);
-        assert_eq!(rel.parent.struct_name.value, "User");
+        assert_eq!(rel.right.struct_name.value, "User");
         match &rel.fk {
-            FkMapping::Indirect { join_table, a, b } => {
+            FkMapping::Indirect {
+                join_table,
+                left,
+                right,
+            } => {
                 assert_eq!(join_table.value, "user_roles");
-                assert_eq!(a.join_col.value, "role_id");
-                assert_eq!(a.target.table.value, "roles");
-                assert_eq!(a.target.col.value, "id");
-                assert_eq!(b.join_col.value, "user_id");
-                assert_eq!(b.target.table.value, "users");
-                assert_eq!(b.target.col.value, "id");
+                assert_eq!(left.join_col.value, "role_id");
+                assert_eq!(left.target.table.value, "roles");
+                assert_eq!(left.target.col.value, "id");
+                assert_eq!(right.join_col.value, "user_id");
+                assert_eq!(right.target.table.value, "users");
+                assert_eq!(right.target.col.value, "id");
             }
             _ => panic!("expected Indirect FK mapping"),
         }
@@ -219,10 +227,10 @@ mod tests {
             parse_schema("rel User.manager <<-> User.subordinates (users.manager_id -> users.id);");
         assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
         let rel = &schema.unwrap().relations[0];
-        assert_eq!(rel.child.struct_name.value, "User");
+        assert_eq!(rel.left.struct_name.value, "User");
         assert_eq!(rel.kind.value, RelationKind::ManyToOne { owning: false });
-        assert_eq!(rel.parent.struct_name.value, "User");
-        assert_eq!(rel.parent.field_name.value, "subordinates");
+        assert_eq!(rel.right.struct_name.value, "User");
+        assert_eq!(rel.right.field_name.value, "subordinates");
     }
 
     #[test]

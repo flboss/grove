@@ -22,11 +22,11 @@ pub(super) fn exec_insert(
         InsertTarget::Link {
             struct_id: _,
             field,
-            owner,
+            source,
         } => {
             let arg = eval(arg, ctx)?;
             let targets = link_targets(ctx.schema, field, arg)?;
-            write.link_row_refs(field, owner.key, &targets, LinkMode::Append)
+            write.link_row_refs(field, source.key, &targets, LinkMode::Append)
         }
         target => {
             let arg = eval(arg, ctx)?;
@@ -49,7 +49,7 @@ enum InsertTarget {
     Link {
         struct_id: StructId,
         field: FieldId,
-        owner: RowOrigin,
+        source: RowOrigin,
     },
 }
 
@@ -149,7 +149,7 @@ fn resolve_insert_target(
                 return Ok(Some(InsertTarget::Link {
                     struct_id: *struct_id,
                     field,
-                    owner: parent,
+                    source: parent,
                 }));
             }
             let relation =

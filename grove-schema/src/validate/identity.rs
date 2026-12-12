@@ -28,7 +28,7 @@ impl<'s> Builder<'s> {
         }
 
         for (index, relation) in self.schema.relations.iter().enumerate() {
-            for endpoint in [&relation.child, &relation.parent] {
+            for endpoint in [&relation.left, &relation.right] {
                 let name = endpoint.struct_name.as_str();
                 if !self.declared_structs.contains(name) {
                     let spans = if self.enum_index.contains_key(name) {

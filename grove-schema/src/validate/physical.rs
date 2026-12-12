@@ -67,23 +67,23 @@ impl<'s> Builder<'s> {
             }
         }
         for rel in &self.schema.relations {
-            if rel.child.struct_name.value == struct_name {
+            if rel.left.struct_name.value == struct_name {
                 match &rel.fk {
-                    FkMapping::Direct { child, .. } => {
-                        candidates.insert(&child.table);
+                    FkMapping::Direct { fk, .. } => {
+                        candidates.insert(&fk.table);
                     }
-                    FkMapping::Indirect { a, .. } => {
-                        candidates.insert(&a.target.table);
+                    FkMapping::Indirect { left, .. } => {
+                        candidates.insert(&left.target.table);
                     }
                 }
             }
-            if rel.parent.struct_name.value == struct_name {
+            if rel.right.struct_name.value == struct_name {
                 match &rel.fk {
-                    FkMapping::Direct { parent, .. } => {
-                        candidates.insert(&parent.table);
+                    FkMapping::Direct { pk, .. } => {
+                        candidates.insert(&pk.table);
                     }
-                    FkMapping::Indirect { b, .. } => {
-                        candidates.insert(&b.target.table);
+                    FkMapping::Indirect { right, .. } => {
+                        candidates.insert(&right.target.table);
                     }
                 }
             }
@@ -190,13 +190,13 @@ impl<'s> Builder<'s> {
             }
         }
         for rel in &self.schema.relations {
-            let (Some(&child), Some(&parent)) = (
-                self.struct_index.get(rel.child.struct_name.as_str()),
-                self.struct_index.get(rel.parent.struct_name.as_str()),
+            let (Some(&left), Some(&right)) = (
+                self.struct_index.get(rel.left.struct_name.as_str()),
+                self.struct_index.get(rel.right.struct_name.as_str()),
             ) else {
                 continue;
             };
-            self.collect_relation_columns(child, parent, rel, first_claims, declared_columns);
+            self.collect_relation_columns(left, right, rel, first_claims, declared_columns);
         }
     }
 
@@ -303,27 +303,41 @@ impl<'s> Builder<'s> {
 
     fn collect_relation_columns(
         &mut self,
-        child: StructId,
-        parent: StructId,
+        left: StructId,
+        right: StructId,
         rel: &'s crate::ast::Relation,
         first_claims: &mut HashMap<&'s str, Span>,
         declared_columns: &mut HashMap<(TableId, &'s str), Span>,
     ) {
-        let child_tid = self.struct_table[child.index()];
-        let parent_tid = self.struct_table[parent.index()];
+        let left_tid = self.struct_table[left.index()];
+        let right_tid = self.struct_table[right.index()];
         match &rel.fk {
-            FkMapping::Direct { child, parent } => {
-                self.claim_reference(child_tid, &child.col, child.col.span);
-                self.claim_reference(parent_tid, &parent.col, parent.col.span);
+            FkMapping::Direct { fk, pk } => {
+                self.claim_reference(left_tid, &fk.col, fk.col.span);
+                self.claim_reference(right_tid, &pk.col, pk.col.span);
             }
             FkMapping::Indirect {
-                join_table, a, b, ..
+                join_table,
+                left,
+                right,
             } => {
                 let j_tid = self.register_table(join_table, join_table.span, first_claims);
-                self.claim_declared(j_tid, &a.join_col, a.join_col.span, None, declared_columns);
-                self.claim_declared(j_tid, &b.join_col, b.join_col.span, None, declared_columns);
-                self.claim_reference(child_tid, &a.target.col, a.target.col.span);
-                self.claim_reference(parent_tid, &b.target.col, b.target.col.span);
+                self.claim_declared(
+                    j_tid,
+                    &left.join_col,
+                    left.join_col.span,
+                    None,
+                    declared_columns,
+                );
+                self.claim_declared(
+                    j_tid,
+                    &right.join_col,
+                    right.join_col.span,
+                    None,
+                    declared_columns,
+                );
+                self.claim_reference(left_tid, &left.target.col, left.target.col.span);
+                self.claim_reference(right_tid, &right.target.col, right.target.col.span);
             }
         }
     }

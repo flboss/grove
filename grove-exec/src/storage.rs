@@ -103,7 +103,7 @@ pub trait WriteTxn {
     fn link_row_refs(
         &mut self,
         _field: FieldId,
-        _owner: Key,
+        _source: Key,
         _targets: &[RowOrigin],
         _mode: LinkMode,
     ) -> Result<(), ExecError> {

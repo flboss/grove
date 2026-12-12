@@ -434,20 +434,20 @@ impl SqliteWriteTxn<'_, '_> {
     fn fetch_join_values(
         &self,
         join_table: TableId,
-        owner_col: ColumnId,
+        source_col: ColumnId,
         target_col: ColumnId,
-        owner: &Value,
+        source: &Value,
     ) -> Result<Vec<Value>, ExecError> {
         let table = quote(&self.schema.tables[join_table.index()].name);
-        let owner_col = quote(self.schema.column_name(owner_col));
+        let source_col = quote(self.schema.column_name(source_col));
         let target_col = quote(self.schema.column_name(target_col));
-        let sql = format!("SELECT {target_col} FROM {table} WHERE {owner_col} = ?");
+        let sql = format!("SELECT {target_col} FROM {table} WHERE {source_col} = ?");
         let txn = self.txn()?;
         let mut stmt = txn
             .prepare_cached(&sql)
             .map_err(|err| SqliteBackend::storage_error("fetch join values (prepare)", err))?;
         let mut rows = stmt
-            .query(rusqlite::params_from_iter([owner]))
+            .query(rusqlite::params_from_iter([source]))
             .map_err(|err| SqliteBackend::storage_error("fetch join values (query)", err))?;
         let mut values = Vec::new();
         while let Some(row) = rows
@@ -466,24 +466,24 @@ impl SqliteWriteTxn<'_, '_> {
     fn insert_join_rows(
         &mut self,
         join_table: TableId,
-        owner_col: ColumnId,
+        source_col: ColumnId,
         target_col: ColumnId,
-        owner: &Value,
+        source: &Value,
         targets: &[Value],
     ) -> Result<(), ExecError> {
         if targets.is_empty() {
             return Ok(());
         }
         let table = quote(&self.schema.tables[join_table.index()].name);
-        let owner_col = quote(self.schema.column_name(owner_col));
+        let source_col = quote(self.schema.column_name(source_col));
         let target_col = quote(self.schema.column_name(target_col));
         let txn = self.txn()?;
         for chunk in targets.chunks(PARAM_CHUNK) {
             let values = vec!["(?, ?)"; chunk.len()].join(", ");
-            let sql = format!("INSERT INTO {table} ({owner_col}, {target_col}) VALUES {values}");
+            let sql = format!("INSERT INTO {table} ({source_col}, {target_col}) VALUES {values}");
             let mut params = Vec::with_capacity(chunk.len() * 2);
             for target in chunk {
-                params.push(owner.clone());
+                params.push(source.clone());
                 params.push(target.clone());
             }
             let mut stmt = txn
@@ -499,7 +499,7 @@ impl SqliteWriteTxn<'_, '_> {
         &mut self,
         rel: RelationId,
         field: FieldId,
-        owner: Key,
+        source: Key,
         targets: &[RowOrigin],
         mode: LinkMode,
     ) -> Result<(), ExecError> {
@@ -544,8 +544,8 @@ impl SqliteWriteTxn<'_, '_> {
             });
         }
 
-        let owner_is_first = field == left_ref;
-        let (owner_col, owner_pk, target_col, target_pk) = if owner_is_first {
+        let source_is_first = field == left_ref;
+        let (source_col, source_pk, target_col, target_pk) = if source_is_first {
             (left_col, left_pk, right_col, right_pk)
         } else if field == right_ref {
             (right_col, right_pk, left_col, left_pk)
@@ -555,9 +555,9 @@ impl SqliteWriteTxn<'_, '_> {
             });
         };
 
-        let owner_pk = self.fetch_row_key(owner_pk, owner, "link owner")?;
+        let source_pk = self.fetch_row_key(source_pk, source, "link source")?;
         if mode == LinkMode::Replace {
-            self.delete_join_rows(rel, owner_is_first, &[owner])?;
+            self.delete_join_rows(rel, source_is_first, &[source])?;
         }
         if targets.is_empty() {
             return Ok(());
@@ -565,17 +565,18 @@ impl SqliteWriteTxn<'_, '_> {
 
         let mut target_keys = self.fetch_row_keys(target_pk, targets, "link target")?;
         if mode == LinkMode::Append {
-            let existing = self.fetch_join_values(join_table, owner_col, target_col, &owner_pk)?;
+            let existing =
+                self.fetch_join_values(join_table, source_col, target_col, &source_pk)?;
             target_keys.retain(|value| !existing.iter().any(|existing| existing == value));
         }
-        self.insert_join_rows(join_table, owner_col, target_col, &owner_pk, &target_keys)
+        self.insert_join_rows(join_table, source_col, target_col, &source_pk, &target_keys)
     }
 
     fn link_direct(
         &mut self,
         rel: RelationId,
         field: FieldId,
-        owner: Key,
+        source: Key,
         targets: &[RowOrigin],
         mode: LinkMode,
     ) -> Result<(), ExecError> {
@@ -641,12 +642,12 @@ impl SqliteWriteTxn<'_, '_> {
                     let mut stmt = txn.prepare_cached(&sql).map_err(|err| {
                         SqliteBackend::storage_error("clear link row (prepare)", err)
                     })?;
-                    let changed = stmt.execute([owner.0]).map_err(|err| {
+                    let changed = stmt.execute([source.0]).map_err(|err| {
                         SqliteBackend::storage_error("clear link row (execute)", err)
                     })?;
                     if changed != 1 {
                         return Err(ExecError::Integrity {
-                            message: "link owner row was not found".to_string(),
+                            message: "link source row was not found".to_string(),
                         });
                     }
                 }
@@ -661,12 +662,12 @@ impl SqliteWriteTxn<'_, '_> {
                     let changed = stmt
                         .execute(rusqlite::params_from_iter([
                             target_pk,
-                            Value::Integer(owner.0),
+                            Value::Integer(source.0),
                         ]))
                         .map_err(|err| SqliteBackend::storage_error("link row (execute)", err))?;
                     if changed != 1 {
                         return Err(ExecError::Integrity {
-                            message: "link owner row was not found".to_string(),
+                            message: "link source row was not found".to_string(),
                         });
                     }
                 }
@@ -674,12 +675,12 @@ impl SqliteWriteTxn<'_, '_> {
             }
         } else if field == right_ref {
             if mode == LinkMode::Replace {
-                self.clear_foreign_keys(rel, &[owner])?;
+                self.clear_foreign_keys(rel, &[source])?;
             }
             if targets.is_empty() {
                 return Ok(());
             }
-            let owner_pk = self.fetch_row_key(pk, owner, "link owner")?;
+            let source_pk = self.fetch_row_key(pk, source, "link source")?;
             let table = quote(&self.schema.tables[fk.table_id().index()].name);
             let fk_column = quote(self.schema.column_name(fk));
             let sql = format!(
@@ -693,7 +694,7 @@ impl SqliteWriteTxn<'_, '_> {
                 .prepare_cached(&sql)
                 .map_err(|err| SqliteBackend::storage_error("link rows (prepare)", err))?;
             let changed = stmt
-                .execute([owner_pk])
+                .execute([source_pk])
                 .map_err(|err| SqliteBackend::storage_error("link rows (execute)", err))?;
             if changed != expected {
                 return Err(ExecError::Integrity {
@@ -878,7 +879,7 @@ impl<'conn, 'schema> WriteTxn for SqliteWriteTxn<'conn, 'schema> {
     fn link_row_refs(
         &mut self,
         field: FieldId,
-        owner: Key,
+        source: Key,
         targets: &[RowOrigin],
         mode: LinkMode,
     ) -> Result<(), ExecError> {
@@ -898,9 +899,9 @@ impl<'conn, 'schema> WriteTxn for SqliteWriteTxn<'conn, 'schema> {
             self.schema.relations.get(relation.index()),
             Some(Relation::ManyToMany { .. })
         ) {
-            self.link_many_to_many(relation, field, owner, &unique_targets, mode)
+            self.link_many_to_many(relation, field, source, &unique_targets, mode)
         } else {
-            self.link_direct(relation, field, owner, &unique_targets, mode)
+            self.link_direct(relation, field, source, &unique_targets, mode)
         }
     }
 
