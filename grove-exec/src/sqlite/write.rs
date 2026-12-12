@@ -338,8 +338,8 @@ impl SqliteWriteTxn<'_, '_> {
                 Relation::OneToOne { owning: false, .. }
                 | Relation::ManyToOne { owning: false, .. }
                 | Relation::ManyToMany { .. },
-            ) => Err(ExecError::Unsupported {
-                message: "inserting through non-owning relations is not implemented".to_string(),
+            ) => Err(ExecError::Internal {
+                message: "parented insert requires an owning direct relation".to_string(),
             }),
             None => Err(ExecError::Internal {
                 message: format!("unknown relation id {}", rel.index()),
@@ -609,8 +609,8 @@ impl SqliteWriteTxn<'_, '_> {
                 ..
             } => (*left_ref, *right_ref, *fk, *pk),
             Relation::ManyToMany { .. } => {
-                return Err(ExecError::Unsupported {
-                    message: "many-to-many links are not implemented yet".to_string(),
+                return Err(ExecError::Internal {
+                    message: "link_direct received a many-to-many relation".to_string(),
                 });
             }
         };
