@@ -592,6 +592,7 @@ impl SqliteWriteTxn<'_, '_> {
                 message: "link_row_refs requires a non-owning relation".to_string(),
             });
         }
+        let is_one_to_one = matches!(relation, Relation::OneToOne { .. });
         let (left_ref, right_ref, fk, pk) = match relation {
             Relation::OneToOne {
                 left_ref,
@@ -654,6 +655,23 @@ impl SqliteWriteTxn<'_, '_> {
                 [] => {}
                 [target] => {
                     let target_pk = self.fetch_row_key(pk, target.key, "link target")?;
+                    if is_one_to_one {
+                        let sql = format!(
+                            "UPDATE {table} SET {fk_column} = NULL \
+                             WHERE {fk_column} = ? AND _rowid_ <> ?"
+                        );
+                        let txn = self.txn()?;
+                        let mut stmt = txn.prepare_cached(&sql).map_err(|err| {
+                            SqliteBackend::storage_error("clear conflicting link (prepare)", err)
+                        })?;
+                        stmt.execute(rusqlite::params_from_iter([
+                            target_pk.clone(),
+                            Value::Integer(source.0),
+                        ]))
+                        .map_err(|err| {
+                            SqliteBackend::storage_error("clear conflicting link (execute)", err)
+                        })?;
+                    }
                     let sql = format!("UPDATE {table} SET {fk_column} = ? WHERE _rowid_ = ?");
                     let txn = self.txn()?;
                     let mut stmt = txn
@@ -674,7 +692,7 @@ impl SqliteWriteTxn<'_, '_> {
                 _ => unreachable!("multiple targets rejected above"),
             }
         } else if field == right_ref {
-            if mode == LinkMode::Replace {
+            if mode == LinkMode::Replace || is_one_to_one {
                 self.clear_foreign_keys(rel, &[source])?;
             }
             if targets.is_empty() {
