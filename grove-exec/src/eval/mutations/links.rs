@@ -155,6 +155,110 @@ mod tests {
             &backend,
         );
         assert_eq!(result, Some(Val::None));
+
+        let result = run(
+            r#"
+            users.find(id == 3).unwrap().update({
+                manager = some(&users.find(id == 3).unwrap()),
+            });
+            (
+                users.find(id == 3).unwrap().manager?.id,
+                users.find(id == 3).unwrap().subordinates.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![some(int(3)), Val::list(vec![int(3)])]))
+        );
+    }
+
+    #[test]
+    fn self_ref_many_to_many_mutations() {
+        let schema = self_many_to_many_schema();
+        let backend = self_many_to_many_backend(&schema);
+
+        let result = run(
+            r#"
+            nodes.find(id == 3).unwrap().links.insert(&nodes.find(id == 1).unwrap());
+            nodes.find(id == 1).unwrap().backlinks.insert(&nodes.find(id == 2).unwrap());
+            nodes.find(id == 2).unwrap().update({
+                links = [&nodes.find(id == 1).unwrap()],
+            });
+            (
+                nodes.find(id == 1).unwrap().links.id,
+                nodes.find(id == 1).unwrap().backlinks.id,
+                nodes.find(id == 3).unwrap().links.id,
+                nodes.find(id == 3).unwrap().backlinks.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![
+                Val::list(vec![int(2)]),
+                Val::list(vec![int(2), int(3)]),
+                Val::list(vec![int(1)]),
+                Val::list(vec![]),
+            ]))
+        );
+
+        let result = run(
+            r#"
+            nodes.find(id == 1).unwrap().delete();
+            (
+                nodes.len(),
+                nodes.find(id == 2).unwrap().links,
+                nodes.find(id == 3).unwrap().backlinks,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![
+                int(2),
+                Val::list(vec![]),
+                Val::list(vec![]),
+            ]))
+        );
+
+        let result = run(
+            r#"
+            nodes.find(id == 3).unwrap().links.insert(&nodes.find(id == 3).unwrap());
+            (
+                nodes.find(id == 3).unwrap().links.id,
+                nodes.find(id == 3).unwrap().backlinks.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+        assert_eq!(
+            result,
+            Some(Val::Tuple(vec![
+                Val::list(vec![int(3)]),
+                Val::list(vec![int(3)]),
+            ]))
+        );
+
+        let result = run(
+            r#"
+            nodes.find(id == 3).unwrap().delete();
+            (
+                nodes.len(),
+                nodes.find(id == 2).unwrap().links,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+        assert_eq!(result, Some(Val::Tuple(vec![int(1), Val::list(vec![])])));
     }
 
     #[test]

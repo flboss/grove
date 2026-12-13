@@ -806,6 +806,44 @@ mod tests {
     }
 
     #[test]
+    fn relations_self_many_to_many() {
+        stage_relations(
+            "root nodes: Node; struct Node { id: Int, links: &List<Node>, backlinks: &List<Node> } \
+             rel Node.links <<->> Node.backlinks \
+             via node_edges[from_id -> nodes.id, to_id -> nodes.id];",
+            |b| {
+                assert!(b.diags.is_empty());
+                let node = *b.struct_index.get("Node").unwrap();
+                let Relation::ManyToMany {
+                    left_ref,
+                    right_ref,
+                    join_table,
+                    left_col,
+                    left_pk,
+                    right_col,
+                    right_pk,
+                } = &b.relations[0]
+                else {
+                    panic!("expected ManyToMany");
+                };
+                assert_eq!(*left_ref, FieldId::new(node, 1));
+                assert_eq!(*right_ref, FieldId::new(node, 2));
+                assert_eq!(b.tables[join_table.index()].name, "node_edges");
+                assert_eq!(*left_col, b.column_index[&(*join_table, "from_id")]);
+                assert_eq!(
+                    *left_pk,
+                    b.column_index[&(b.struct_table[node.index()], "id")]
+                );
+                assert_eq!(*right_col, b.column_index[&(*join_table, "to_id")]);
+                assert_eq!(
+                    *right_pk,
+                    b.column_index[&(b.struct_table[node.index()], "id")]
+                );
+            },
+        );
+    }
+
+    #[test]
     fn owning_one_to_one_optional_parent() {
         stage_relations(
             "root users: User; struct User { profile: ?Profile } struct Profile { user: &User } \

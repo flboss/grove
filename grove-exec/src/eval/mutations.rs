@@ -456,6 +456,41 @@ mod tests {
         SqliteBackend::new(conn, schema).unwrap()
     }
 
+    pub(super) fn self_many_to_many_schema() -> ValidatedSchema {
+        grove_schema::validate(
+            grove_schema::parse_schema(
+                r#"
+                root nodes: Node;
+                struct Node {
+                    id: Int,
+                    name: String,
+                    links: &List<Node>,
+                    backlinks: &List<Node>,
+                }
+                rel Node.links <<->> Node.backlinks
+                    via node_edges[from_id -> nodes.id, to_id -> nodes.id];
+                "#,
+            )
+            .0
+            .expect("invalid self many-to-many schema"),
+        )
+        .0
+        .expect("invalid self many-to-many schema")
+    }
+
+    pub(super) fn self_many_to_many_backend(schema: &ValidatedSchema) -> SqliteBackend<'_> {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE nodes(id INTEGER, name TEXT);
+             CREATE TABLE node_edges(from_id INTEGER, to_id INTEGER);
+             INSERT INTO nodes(id, name) VALUES
+                 (1, 'A'), (2, 'B'), (3, 'C');
+             INSERT INTO node_edges(from_id, to_id) VALUES (1, 2), (2, 3);",
+        )
+        .unwrap();
+        SqliteBackend::new(conn, schema).unwrap()
+    }
+
     pub(super) fn nested_link_schema() -> ValidatedSchema {
         grove_schema::validate(
             grove_schema::parse_schema(
