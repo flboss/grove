@@ -329,6 +329,28 @@ mod tests {
     }
 
     #[test]
+    fn self_non_owning_one_to_one_self_link() {
+        let schema = self_one_to_one_schema();
+        let backend = self_one_to_one_backend(&schema);
+
+        let result = run(
+            r#"
+            users.find(id == 3).unwrap().update({
+                a = some(&users.find(id == 3).unwrap()),
+            });
+            (
+                users.find(id == 3).unwrap().a?.id,
+                users.find(id == 3).unwrap().b?.id,
+            )
+            "#,
+            &schema,
+            &backend,
+        );
+
+        assert_eq!(result, Some(Val::Tuple(vec![some(int(3)), some(int(3))])));
+    }
+
+    #[test]
     fn update_non_owning_one_to_one_fk_relink_conflict_cleared() {
         let schema = one_to_one_link_schema();
         let backend = one_to_one_link_backend(&schema);
