@@ -170,7 +170,7 @@ mod tests {
         assert_eq!(names("users[active][id > 1]"), [str("Bob"), str("Dan")]);
         assert_eq!(names("users[active][!active]"), []);
         assert_eq!(
-            names("users.sort_desc_over(id).take(2)[active]"),
+            names("users.sort_desc_by(id).take(2)[active]"),
             [str("Dan")]
         );
         assert_eq!(names("users.skip(5)[active]"), Vec::new());

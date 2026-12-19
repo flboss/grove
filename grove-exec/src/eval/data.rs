@@ -37,7 +37,7 @@ mod tests {
     #[test]
     fn root_operations_pushdown_parity() {
         assert_eq!(
-            run_seeded("users.sort_desc_over(name).take(2).name"),
+            run_seeded("users.sort_desc_by(name).take(2).name"),
             Ok(Val::list(vec![str("Eli"), str("Dan")]))
         );
         assert_eq!(
@@ -45,11 +45,11 @@ mod tests {
             Ok(Val::list(vec![str("Bob"), str("Cyd")]))
         );
         assert_eq!(
-            run_seeded("users.take(2).sort_desc_over(name).name"),
+            run_seeded("users.take(2).sort_desc_by(name).name"),
             Ok(Val::list(vec![str("Bob"), str("Ada")]))
         );
         assert_eq!(
-            run_seeded("users.sort_over(name).take(10).skip(2).take(2).name"),
+            run_seeded("users.sort_by(name).take(10).skip(2).take(2).name"),
             Ok(Val::list(vec![str("Cyd"), str("Dan")]))
         );
         assert_eq!(
@@ -79,7 +79,7 @@ mod tests {
             Ok(Val::list(vec![int(1), int(3)]))
         );
         assert_eq!(
-            run_seeded("blobs.sort_over(data).id"),
+            run_seeded("blobs.sort_by(data).id"),
             Ok(Val::list(vec![int(2), int(1), int(3)]))
         );
         assert_eq!(
@@ -160,8 +160,8 @@ mod tests {
         };
 
         for src in [
-            "users.filter(active).sort_over(name).take(2).reverse()",
-            "users.unique_over(id)",
+            "users.filter(active).sort_by(name).take(2).reverse()",
+            "users.unique_by(id)",
             "users.manager.compact()",
         ] {
             // run_seeded() asserts equal origin annotations regardless of pushdown

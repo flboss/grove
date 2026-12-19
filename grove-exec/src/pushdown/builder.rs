@@ -272,14 +272,11 @@ impl<'a> PlanBuilder<'a> {
             }
             MethodId::ListSortAsc
             | MethodId::ListSortDesc
-            | MethodId::ListSortAscOver
-            | MethodId::ListSortDescOver => {
-                let keyed = matches!(
-                    method,
-                    MethodId::ListSortAscOver | MethodId::ListSortDescOver
-                );
+            | MethodId::ListSortAscBy
+            | MethodId::ListSortDescBy => {
+                let keyed = matches!(method, MethodId::ListSortAscBy | MethodId::ListSortDescBy);
                 let default_desc =
-                    matches!(method, MethodId::ListSortDesc | MethodId::ListSortDescOver);
+                    matches!(method, MethodId::ListSortDesc | MethodId::ListSortDescBy);
                 let keys = if keyed {
                     self.translate_sort(args, chain.struct_id, default_desc)
                 } else {
@@ -548,7 +545,7 @@ mod tests {
     #[test]
     fn unpushed_sort_composition() {
         let (file, plan, schema) =
-            typed_and_plan("users.sort_over(orders.len()).filter(id > 2).sort_over(name)");
+            typed_and_plan("users.sort_by(orders.len()).filter(id > 2).sort_by(name)");
         let constraints = root_constraints(&plan, &file);
         assert!(constraints.sort.is_empty());
         assert_eq!(
@@ -563,7 +560,7 @@ mod tests {
 
     #[test]
     fn rewrites_composition() {
-        let (file, plan, _schema) = typed_and_plan("users[id > 2].sort_over(name).take(3)");
+        let (file, plan, _schema) = typed_and_plan("users[id > 2].sort_by(name).take(3)");
         let constraints = root_constraints(&plan, &file);
         assert_eq!(constraints.filters.len(), 1);
         assert_eq!(constraints.sort.len(), 1);
@@ -577,13 +574,13 @@ mod tests {
             );
         }
 
-        let (file, plan, _schema) = typed_and_plan("users[id > 2].take(3).sort_over(name)");
+        let (file, plan, _schema) = typed_and_plan("users[id > 2].take(3).sort_by(name)");
         let constraints = root_constraints(&plan, &file);
         assert_eq!(constraints.filters.len(), 1);
         assert!(constraints.sort.is_empty());
         assert_eq!((constraints.offset, constraints.limit), (0, Some(3)));
 
-        let (file, plan, _schema) = typed_and_plan("users.take(10).sort_over(id)");
+        let (file, plan, _schema) = typed_and_plan("users.take(10).sort_by(id)");
         let constraints = root_constraints(&plan, &file);
         assert!(constraints.sort.is_empty());
         assert_eq!((constraints.offset, constraints.limit), (0, Some(10)));
@@ -834,7 +831,7 @@ mod tests {
         assert_fields(&plan, &schema, "User", &[]);
         assert_fields(&plan, &schema, "Order", &[]);
 
-        let (_file, plan, schema) = typed_and_plan("users[active].sort_over(name) { id }");
+        let (_file, plan, schema) = typed_and_plan("users[active].sort_by(name) { id }");
         assert_fields(&plan, &schema, "User", &["id", "active", "name"]);
 
         let (_file, plan, schema) = typed_and_plan("users { e = extra.0 }");

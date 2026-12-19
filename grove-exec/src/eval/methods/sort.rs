@@ -26,8 +26,8 @@ impl SortKind {
         Some(match method {
             MethodId::ListSortAsc => SortKind::Asc,
             MethodId::ListSortDesc => SortKind::Desc,
-            MethodId::ListSortAscOver => SortKind::AscKeyed,
-            MethodId::ListSortDescOver => SortKind::DescKeyed,
+            MethodId::ListSortAscBy => SortKind::AscKeyed,
+            MethodId::ListSortDescBy => SortKind::DescKeyed,
             _ => return None,
         })
     }
@@ -53,8 +53,8 @@ impl fmt::Display for SortKind {
         match self {
             SortKind::Asc => write!(f, "sort_asc"),
             SortKind::Desc => write!(f, "sort_desc"),
-            SortKind::AscKeyed => write!(f, "sort_asc_over"),
-            SortKind::DescKeyed => write!(f, "sort_desc_over"),
+            SortKind::AscKeyed => write!(f, "sort_asc_by"),
+            SortKind::DescKeyed => write!(f, "sort_desc_by"),
         }
     }
 }
@@ -224,11 +224,11 @@ mod tests {
         );
         assert_eq!(run_sort("[0.0f].sort_asc()"), vec![float(0.0)]);
         assert_eq!(
-            run_sort("[1, 4, 2, 5, 3].sort_over(-$)"),
+            run_sort("[1, 4, 2, 5, 3].sort_by(-$)"),
             [int(5), int(4), int(3), int(2), int(1)],
         );
         assert_eq!(
-            run_sort("[2, 3, 1].sort_over(-$ + [4, 5].sort_desc_over($$ * -2 + $).len())"),
+            run_sort("[2, 3, 1].sort_by(-$ + [4, 5].sort_desc_by($$ * -2 + $).len())"),
             [int(3), int(2), int(1)],
         );
     }
@@ -250,14 +250,14 @@ mod tests {
         };
         // rowid order within grounps
         assert_eq!(
-            names("users.sort_over(active)"),
+            names("users.sort_by(active)"),
             [str("Cyd"), str("Eli"), str("Ada"), str("Bob"), str("Dan")]
         );
         assert_eq!(
-            names("users.skip(2).sort_desc_over(name)"),
+            names("users.skip(2).sort_desc_by(name)"),
             [str("Eli"), str("Dan"), str("Cyd")]
         );
-        match run_seeded("users { o = orders.sort_desc_over(amount) }") {
+        match run_seeded("users { o = orders.sort_desc_by(amount) }") {
             Ok(Val::List(rows)) => {
                 let Val::Record(first) = &rows[0] else {
                     panic!("expected record");
@@ -306,7 +306,7 @@ mod tests {
     }
 
     #[test]
-    fn method_sort_over() {
+    fn method_sort_by() {
         let names = |src: &str| match run_seeded(src) {
             Ok(Val::List(rows)) => rows
                 .into_iter()
@@ -321,23 +321,23 @@ mod tests {
             got => panic!("expected rows for {src}, got {got:?}"),
         };
         assert_eq!(
-            names("users.sort_over(name)"),
+            names("users.sort_by(name)"),
             [str("Ada"), str("Bob"), str("Cyd"), str("Dan"), str("Eli")],
         );
         assert_eq!(
-            names("users.sort_desc_over(name)"),
+            names("users.sort_desc_by(name)"),
             [str("Eli"), str("Dan"), str("Cyd"), str("Bob"), str("Ada")],
         );
         assert_eq!(
-            names("users.sort_desc_over(asc name)"),
-            names("users.sort_over(name)"),
+            names("users.sort_desc_by(asc name)"),
+            names("users.sort_by(name)"),
         );
         assert_eq!(
-            names("users.sort_over(active, name)"),
+            names("users.sort_by(active, name)"),
             [str("Cyd"), str("Eli"), str("Ada"), str("Bob"), str("Dan")],
         );
         assert_eq!(
-            names("users.sort_over(desc active, asc name)"),
+            names("users.sort_by(desc active, asc name)"),
             [str("Ada"), str("Bob"), str("Dan"), str("Cyd"), str("Eli")],
         );
     }

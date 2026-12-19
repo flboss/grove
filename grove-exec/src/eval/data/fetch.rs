@@ -526,7 +526,7 @@ mod tests {
     fn root_fetch_constraints_pushdown() {
         let schema = testdata::schema();
         let (_, recording) =
-            run_seeded_recording("users[id > 2].sort_over(name).take(2)").expect("query");
+            run_seeded_recording("users[id > 2].sort_by(name).take(2)").expect("query");
         let constraints = recording.constraints.borrow();
         let first = constraints.first().expect("root fetch");
         assert_eq!(first.filters.len(), 1);

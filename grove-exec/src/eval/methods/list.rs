@@ -224,20 +224,20 @@ pub(super) fn eval_list_unique(base: Val) -> Result<Val, ExecError> {
     Ok(Val::list_with_origin(unique, origin))
 }
 
-pub(super) fn eval_list_unique_over(
+pub(super) fn eval_list_unique_by(
     base: Val,
     args: &[TypedMethodArg],
     ctx: &mut EvalCtx<'_>,
 ) -> Result<Val, ExecError> {
     let Val::List(mut items) = base else {
         return Err(ExecError::Internal {
-            message: format!("`unique_over()` on non-list value: {base}"),
+            message: format!("`unique_by()` on non-list value: {base}"),
         });
     };
     let origin = items.origin;
     let [arg] = args else {
         return Err(ExecError::Internal {
-            message: "`unique_over()` expects one argument".to_string(),
+            message: "`unique_by()` expects one argument".to_string(),
         });
     };
     let fields = owning_refs_in(&arg.expr, ctx.schema, ctx.plan.prefetch_skip());
@@ -643,14 +643,14 @@ mod tests {
             Ok(Val::list(vec![int(1), int(2), int(3)]))
         );
         assert_eq!(
-            run_src("[{ a = 1, b = 2 }, { a = 1, b = 3 }, { a = 2, b = 4 }].unique_over(a)"),
+            run_src("[{ a = 1, b = 2 }, { a = 1, b = 3 }, { a = 2, b = 4 }].unique_by(a)"),
             Ok(Val::list(vec![
                 rec(vec![("a", int(1)), ("b", int(2))]),
                 rec(vec![("a", int(2)), ("b", int(4))]),
             ]))
         );
         assert_eq!(
-            run_src("[1, 2, 3, 4].unique_over($ mod 2)"),
+            run_src("[1, 2, 3, 4].unique_by($ mod 2)"),
             Ok(Val::list(vec![int(1), int(2)]))
         );
         assert_eq!(run_src("[1, 2, 3].is_unique()"), Ok(bool(true)));
@@ -781,15 +781,15 @@ mod tests {
             vec![str("Eli"), str("Dan"), str("Cyd"), str("Bob"), str("Ada")]
         );
         assert_eq!(
-            names("users.sort_over(id).reverse().name"),
+            names("users.sort_by(id).reverse().name"),
             vec![str("Eli"), str("Dan"), str("Cyd"), str("Bob"), str("Ada")]
         );
         assert_eq!(
-            names("users.reverse().sort_over(name).name"),
+            names("users.reverse().sort_by(name).name"),
             vec![str("Ada"), str("Bob"), str("Cyd"), str("Dan"), str("Eli")]
         );
         assert_eq!(
-            run_seeded("users.sort_desc_over(id).last()?.name"),
+            run_seeded("users.sort_desc_by(id).last()?.name"),
             Ok(some(str("Ada")))
         );
         assert_eq!(

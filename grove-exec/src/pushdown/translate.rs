@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn bytes_sort_and_unpushed() {
-        let (file, plan, schema) = typed_and_plan("blobs.sort_over(data)");
+        let (file, plan, schema) = typed_and_plan("blobs.sort_by(data)");
         assert_eq!(
             root_constraints(&plan, &file).sort,
             vec![SortKey {
@@ -357,7 +357,7 @@ mod tests {
 
     #[test]
     fn sort_keys() {
-        let (file, plan, schema) = typed_and_plan("users.sort_over(name, desc id)");
+        let (file, plan, schema) = typed_and_plan("users.sort_by(name, desc id)");
         assert_eq!(
             root_constraints(&plan, &file).sort,
             vec![
@@ -372,7 +372,7 @@ mod tests {
             ]
         );
 
-        let (file, plan, schema) = typed_and_plan("users.sort_desc_over(id)");
+        let (file, plan, schema) = typed_and_plan("users.sort_desc_by(id)");
         assert_eq!(
             root_constraints(&plan, &file).sort,
             vec![SortKey {

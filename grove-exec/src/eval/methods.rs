@@ -15,7 +15,7 @@ use self::list::{
     eval_list_all, eval_list_any, eval_list_compact, eval_list_contains, eval_list_extend,
     eval_list_find, eval_list_flatten, eval_list_group_by, eval_list_is_unique, eval_list_join,
     eval_list_len, eval_list_reverse, eval_list_slice, eval_list_transpose, eval_list_unique,
-    eval_list_unique_over,
+    eval_list_unique_by,
 };
 use self::map::{eval_list_map, eval_optional_map};
 use self::optional::{OptMethodKind, eval_optional, eval_optional_flatten};
@@ -63,8 +63,8 @@ pub(super) fn eval_method(expr: &TypedExpr, ctx: &mut EvalCtx<'_>) -> Result<Val
                         | MethodId::ListSkip
                         | MethodId::ListSortAsc
                         | MethodId::ListSortDesc
-                        | MethodId::ListSortAscOver
-                        | MethodId::ListSortDescOver
+                        | MethodId::ListSortAscBy
+                        | MethodId::ListSortDescBy
                         | MethodId::ListReverse
                         | MethodId::ListTakeBack
                         | MethodId::ListSkipBack
@@ -100,8 +100,8 @@ pub(super) fn eval_method(expr: &TypedExpr, ctx: &mut EvalCtx<'_>) -> Result<Val
     let result = match method {
         MethodId::ListSortAsc
         | MethodId::ListSortDesc
-        | MethodId::ListSortAscOver
-        | MethodId::ListSortDescOver => eval_sort(
+        | MethodId::ListSortAscBy
+        | MethodId::ListSortDescBy => eval_sort(
             SortKind::from_method(method).expect("sort method id has a sort kind"),
             base,
             args,
@@ -111,7 +111,7 @@ pub(super) fn eval_method(expr: &TypedExpr, ctx: &mut EvalCtx<'_>) -> Result<Val
         MethodId::ListFilter => eval_filter(base, args, ctx),
         MethodId::ListMap => eval_list_map(base, args, ctx),
         MethodId::ListUnique => eval_list_unique(base),
-        MethodId::ListUniqueOver => eval_list_unique_over(base, args, ctx),
+        MethodId::ListUniqueBy => eval_list_unique_by(base, args, ctx),
         MethodId::ListGroupBy => eval_list_group_by(base, args, ctx),
         MethodId::ListIsUnique => eval_list_is_unique(base),
         MethodId::ListJoin => eval_list_join(base, &eval_args(args, ctx)?),

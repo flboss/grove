@@ -317,7 +317,7 @@ mod tests {
     fn owning_ident_chain_pushed_into_fetch_related() {
         let schema = testdata::schema();
         let (result, recording) = run_seeded_recording(
-            "users[id <= 2] { o = orders[amount > 150].sort_desc_over(amount).take(1) { amount } }",
+            "users[id <= 2] { o = orders[amount > 150].sort_desc_by(amount).take(1) { amount } }",
         )
         .expect("query");
 

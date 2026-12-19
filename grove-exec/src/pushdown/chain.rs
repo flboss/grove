@@ -376,7 +376,7 @@ mod tests {
         assert_eq!(constraints.limit, Some(1));
         assert_eq!(plan.runtime_rewrite(method_nodes(&file, "last")[0]), None);
 
-        let (file, plan, schema) = typed_and_plan("users.sort_over(id).reverse()");
+        let (file, plan, schema) = typed_and_plan("users.sort_by(id).reverse()");
         let constraints = root_constraints(&plan, &file);
         assert_eq!(
             constraints.sort,
@@ -387,7 +387,7 @@ mod tests {
         );
         assert!(constraints.tie_desc);
         assert_eq!(
-            plan.runtime_rewrite(method_nodes(&file, "sort_over")[0]),
+            plan.runtime_rewrite(method_nodes(&file, "sort_by")[0]),
             Some(RuntimeRewrite::Skip)
         );
         assert_eq!(

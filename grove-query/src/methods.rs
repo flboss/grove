@@ -54,7 +54,7 @@ pub enum MethodId {
     ListCompact,
     ListTranspose,
     ListUnique,
-    ListUniqueOver,
+    ListUniqueBy,
     ListGroupBy,
     ListIsUnique,
     ListFilter,
@@ -65,8 +65,8 @@ pub enum MethodId {
     ListMin,
     ListSortAsc,
     ListSortDesc,
-    ListSortAscOver,
-    ListSortDescOver,
+    ListSortAscBy,
+    ListSortDescBy,
     ListTake,
     ListSkip,
     ListLast,
@@ -734,8 +734,8 @@ static METHODS: &[MethodDef] = &[
         returns: ListOfInnerReturn,
     },
     MethodDef {
-        id: ListUniqueOver,
-        names: &["unique_over"],
+        id: ListUniqueBy,
+        names: &["unique_by"],
         receiver: List,
         args: Scoped {
             count: Exact(1),
@@ -834,8 +834,8 @@ static METHODS: &[MethodDef] = &[
         returns: ListOfInnerReturn,
     },
     MethodDef {
-        id: ListSortAscOver,
-        names: &["sort_over", "sort_asc_over"],
+        id: ListSortAscBy,
+        names: &["sort_by", "sort_asc_by"],
         receiver: List,
         args: Scoped {
             count: AtLeast(1),
@@ -845,8 +845,8 @@ static METHODS: &[MethodDef] = &[
         returns: ListOfInnerReturn,
     },
     MethodDef {
-        id: ListSortDescOver,
-        names: &["sort_desc_over"],
+        id: ListSortDescBy,
+        names: &["sort_desc_by"],
         receiver: List,
         args: Scoped {
             count: AtLeast(1),

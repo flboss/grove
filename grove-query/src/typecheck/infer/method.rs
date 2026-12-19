@@ -175,15 +175,15 @@ pub(crate) fn method_provenance(
         | MethodId::ListGroupBy
         | MethodId::ListSortAsc
         | MethodId::ListSortDesc
-        | MethodId::ListSortAscOver
-        | MethodId::ListSortDescOver
+        | MethodId::ListSortAscBy
+        | MethodId::ListSortDescBy
         | MethodId::ListTake
         | MethodId::ListSkip
         | MethodId::ListTakeBack
         | MethodId::ListSkipBack
         | MethodId::ListReverse
         | MethodId::ListUnique
-        | MethodId::ListUniqueOver
+        | MethodId::ListUniqueBy
         | MethodId::ListCompact
         | MethodId::ListTranspose
         | MethodId::OptionalUnwrap
@@ -501,7 +501,7 @@ mod tests {
     fn method_arg_constraint_invalid() {
         let schema = test_schema();
         let mut env = TypeEnv::new(&schema);
-        let (file, _diags) = crate::parse_query("users.sort_asc_over(profile)");
+        let (file, _diags) = crate::parse_query("users.sort_asc_by(profile)");
         let result = infer(file.unwrap().output().unwrap(), &mut env);
         assert!(result.is_err());
     }
@@ -528,13 +528,13 @@ mod tests {
     }
 
     #[test]
-    fn sort_over_single_and_multi_key() {
+    fn sort_by_single_and_multi_key() {
         let schema = test_schema();
         assert!(matches!(
-            infer_ok("users.sort_over(age)", &schema).ty,
+            infer_ok("users.sort_by(age)", &schema).ty,
             QueryType::List(_)
         ));
-        infer_ok("users.sort_desc_over(age, name)", &schema);
+        infer_ok("users.sort_desc_by(age, name)", &schema);
     }
 
     #[test]
@@ -571,7 +571,7 @@ mod tests {
         for (query, is_list) in [
             ("[1, 2, 3].avg_over($ + 3)", false),
             ("[3, 1, 2].max_by($ + 2)", false),
-            ("[3, 1, 2].sort_over($ + 1, -$)", true),
+            ("[3, 1, 2].sort_by($ + 1, -$)", true),
         ] {
             let result = infer_ok(query, &test_schema());
             if is_list {
