@@ -36,6 +36,8 @@ impl<'a> SqliteBackend<'a> {
             conn.set_db_config(option, false)
                 .map_err(|err| Self::storage_error("disable double-quoted literals", err))?;
         }
+        conn.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_FKEY, false)
+            .map_err(|err| Self::storage_error("disable foreign key enforcement", err))?;
         conn.set_prepared_statement_cache_capacity(128);
         let backend = SqliteBackend {
             conn,
