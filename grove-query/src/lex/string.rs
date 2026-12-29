@@ -81,6 +81,15 @@ impl<'src> Lexer<'src> {
                 self.bump();
                 content.push('\0');
             }
+            '\n' | '\r' => {
+                self.bump();
+                if ch == '\r' && self.peek_char() == Some('\n') {
+                    self.bump();
+                }
+                while matches!(self.peek_char(), Some(' ' | '\t')) {
+                    self.bump();
+                }
+            }
             'x' => {
                 self.bump();
                 self.scan_hex_escape(content);
@@ -230,6 +239,25 @@ mod tests {
         let mut lex = Lexer::new(r#""a\n\t\r\\\"\0""#);
         let tok = lex.next_token();
         assert_eq!(tok.value, TokenKind::StringLit("a\n\t\r\\\"\0".into()));
+        assert!(lex.take_diagnostics().is_empty());
+    }
+
+    #[test]
+    fn string_escaped_newline() {
+        let mut lex = Lexer::new("\"multi-\\\nline with \\\n      indentation\"");
+        let tok = lex.next_token();
+        assert_eq!(
+            tok.value,
+            TokenKind::StringLit("multi-line with indentation".into())
+        );
+        assert!(lex.take_diagnostics().is_empty());
+    }
+
+    #[test]
+    fn string_escaped_crlf_newline() {
+        let mut lex = Lexer::new("\"a\\\r\n\t b\"");
+        let tok = lex.next_token();
+        assert_eq!(tok.value, TokenKind::StringLit("ab".into()));
         assert!(lex.take_diagnostics().is_empty());
     }
 
